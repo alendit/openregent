@@ -672,6 +672,13 @@ impl Sheet {
         self.asked.contains_key(&set)
     }
 
+    /// The set whose pages bring `tile`, asked under `set`: the one
+    /// [`Sheet::cel`] waits on, which may be another set sharing it.
+    #[must_use]
+    pub fn bringing(&self, tile: Tile, set: u16) -> u16 {
+        self.awaited(tile).unwrap_or(set)
+    }
+
     /// The set to lay for `tile`: `set` where it names the tile, else
     /// any not yet laid that does.
     fn naming(&self, tile: Tile, set: u16) -> Option<u16> {
@@ -1181,5 +1188,60 @@ mod tests {
 
         assert!(cel.is_some());
         assert!(jobs.is_empty() && !sheet.pages.is_empty());
+    }
+
+    /// Sets share tiles (Day of Reckoning's houses, `ABe1`: sets 192 and
+    /// 208). Both asked early, a frame asked under 208 comes with 192's
+    /// job, made drawn's. 192 is what its piece must wait on: waiting on
+    /// 208, still early, it is not drawn until every early set before it
+    /// lands, and a screenshot, waiting on drawn's jobs alone, misses it.
+    #[test]
+    fn a_frame_waits_on_the_set_whose_job_brings_it() {
+        let corpus = Corpus::bare();
+        let (low, high) = (192, 208);
+        let (shared, own) = ((0, 1), (0, 2));
+        let mut sheet = Sheet {
+            record: FourCc(*b"ABe1"),
+            sets: HashMap::from([
+                (low, BTreeSet::from([shared])),
+                (high, BTreeSet::from([shared, own])),
+            ]),
+            ..Sheet::default()
+        };
+        let mut jobs = Jobs::default();
+
+        sheet.ask(&corpus.catalogue, (low, Need::Early), &mut jobs);
+        sheet.ask(&corpus.catalogue, (high, Need::Early), &mut jobs);
+
+        let mut images = Assets::<Image>::default();
+        let (mut meshes, mut colours) = (Assets::<Mesh>::default(), Assets::default());
+        let (mut bodies, mut bands) = (Assets::<Body>::default(), Assets::<Band>::default());
+        let quad = meshes.add(Rectangle::new(1.0, 1.0));
+        let mut store = Store {
+            images: &mut images,
+            meshes: &mut meshes,
+            colours: &mut colours,
+            bodies: &mut bodies,
+            bands: &mut bands,
+            quad,
+        };
+        let paged = sheet.cel(
+            &corpus,
+            &mut store,
+            &mut Palettes::new(),
+            (shared, high),
+            &mut jobs,
+        );
+
+        assert!(matches!(paged, Paged::Pending));
+
+        let waited = sheet.bringing(shared, high);
+        let drawn = jobs.drawn.iter().any(|job| job.of((sheet.record, waited)));
+
+        assert!(
+            sheet.asked[&waited].contains(&shared),
+            "set {waited} brings it"
+        );
+        assert!(drawn, "set {waited}'s job drawn's");
     }
 }
