@@ -166,9 +166,7 @@ fn war_button(
     let (r, art) = place.button;
     let response = canvas.press(r, ("war band", c.id));
 
-    if able == Able::Enabled {
-        crate::menu::arm(&response, c.kind);
-    }
+    sheet::sound(&response, c, able);
     let pic = art.map_or(Pic::of(BAND_BUTTON, BAND_BUTTON_SET), |(record, set)| {
         Pic::of(record, set)
     });

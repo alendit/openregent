@@ -171,7 +171,13 @@ pub fn statistics(
         .unwrap_or(Rect::ZERO);
     let bar = layout.control(id::STATISTICS_BAR).and_then(sheet::rect);
 
-    lower::list(canvas, panels, (area, bar), &rows, STATISTICS_LINE);
+    lower::list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::LIST)),
+        &rows,
+        STATISTICS_LINE,
+    );
 }
 
 /// A roster: the palace owner's heroes, buildings or henchmen, sorted;
@@ -230,7 +236,13 @@ pub fn roster(
     let bar = layout.control(id::ROSTER_BAR).and_then(sheet::rect);
     let marked = (which, rosters.detail) == (Roster::Buildings, Detail::Shown);
     let inset = if marked { MARK_LEFT } else { 0.0 };
-    let pressed = lower::inset_list(canvas, panels, (area, bar), rows, (pitch, inset));
+    let pressed = lower::inset_list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::LIST)),
+        rows,
+        (pitch, inset),
+    );
 
     if marked {
         marks(canvas, game.world, ids, (area, pitch, panels.state.scroll));

@@ -622,7 +622,7 @@ cuts in with its own; the end panel's Main Menu brings 2 back.
 A press going down on a working control clicks `CK05`
 (`menu::paint::arm`) at the effects' loudness, in the settings editor and
 save dialogs and the in-game panels too, in game at the press
-(`ui::heard`, last in the frame's interface); none is left queued for
+(`sheet::sound`, `ui::heard`, last in the frame's interface); none is left queued for
 the menus.
 
 ### Loading page

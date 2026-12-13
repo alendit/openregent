@@ -423,7 +423,7 @@ fn spin(canvas: &mut Canvas<'_>, c: &ShownControl) -> bool {
     };
     let response = canvas.press(r, ("spin", SPIN));
 
-    crate::menu::arm(&response, c.kind);
+    sheet::sound(&response, c, Able::Enabled);
     let look = sheet::look(&response, Tick::Clear);
 
     if let Some((record, set)) = c.art {

@@ -584,11 +584,11 @@ pub fn scrolled(
 pub(super) fn list(
     canvas: &mut Canvas<'_>,
     panels: &mut Panels,
-    (area, bar): (Rect, Option<Rect>),
+    (area, bar, listed): (Rect, Option<Rect>, Option<&ShownControl>),
     rows: &[Row],
     pitch: f32,
 ) -> Option<usize> {
-    inset_list(canvas, panels, (area, bar), rows, (pitch, 0.0))
+    inset_list(canvas, panels, (area, bar, listed), rows, (pitch, 0.0))
 }
 
 /// [`list`], each row's text kept `inset` short of its right: room for
@@ -596,7 +596,7 @@ pub(super) fn list(
 pub(super) fn inset_list(
     canvas: &mut Canvas<'_>,
     panels: &mut Panels,
-    (area, bar): (Rect, Option<Rect>),
+    (area, bar, listed): (Rect, Option<Rect>, Option<&ShownControl>),
     rows: &[Row],
     (pitch, inset): (f32, f32),
 ) -> Option<usize> {
@@ -654,9 +654,8 @@ pub(super) fn inset_list(
 
         let response = canvas.press(shown, ("row", n));
 
-        if row.able == Able::Enabled {
-            crate::menu::arm(&response, Some(regent_core::data::smnu::Kind::Listbox));
-        }
+        // The list's own class takes the press, whatever the row's look.
+        sheet::sound_of(&response, listed, Able::Enabled);
 
         Canvas::tip(&response, row.tip.as_deref());
 
@@ -772,7 +771,13 @@ fn roster(
         .and_then(sheet::rect)
         .unwrap_or(Rect::ZERO);
     let bar = layout.control(id::LIST_SCROLL).and_then(sheet::rect);
-    let pressed = list(canvas, panels, (area, bar), &rows, unit_pitch(world, &ids));
+    let pressed = list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::LIST)),
+        &rows,
+        unit_pitch(world, &ids),
+    );
 
     // A row picked: the tracking window follows it (`AP86`, `AP87`;
     // **Inferred** for members and visitors, the same unit list).
@@ -836,7 +841,7 @@ fn crypt(
     list(
         canvas,
         panels,
-        (area, bar),
+        (area, bar, layout.control(id::LIST)),
         &rows,
         unit_pitch(game.world, &ids),
     );
@@ -906,7 +911,13 @@ fn graves(
         .unwrap_or(Rect::ZERO);
     let bar = layout.control(id::LIST_SCROLL).and_then(sheet::rect);
 
-    list(canvas, panels, (area, bar), &rows, UNIT_ROW);
+    list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::LIST)),
+        &rows,
+        UNIT_ROW,
+    );
 }
 
 /// The lit hero's offer in `crypt`, if any: none lit, no price.
@@ -1037,7 +1048,13 @@ fn bounty(
         panels.state.row = Some(0);
     }
 
-    list(canvas, panels, (area, bar), &rows, BOUNTY_ROW);
+    list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::LIST)),
+        &rows,
+        BOUNTY_ROW,
+    );
 
     let lit = panels.state.row.and_then(|n| slain.get(n)).map(|(c, _)| *c);
 
@@ -1378,8 +1395,13 @@ fn build(
         .unwrap_or(Rect::ZERO);
     let bar = layout.control(id::BUILD_SCROLL).and_then(sheet::rect);
 
-    if let Some(n) = list(canvas, panels, (area, bar), &rows, ROW)
-        && let Some((_, offer)) = offers.get(n)
+    if let Some(n) = list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::BUILD_LIST)),
+        &rows,
+        ROW,
+    ) && let Some((_, offer)) = offers.get(n)
     {
         let (ms, at) = canvas.ui.ctx().input(|i| {
             let at = i.pointer.interact_pos().unwrap_or_default();
@@ -1640,7 +1662,13 @@ fn items(
         .unwrap_or(Rect::ZERO);
     let bar = layout.control(id::ITEM_SCROLL).and_then(sheet::rect);
 
-    list(canvas, panels, (area, bar), &rows, LINE);
+    list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::ITEM_LIST)),
+        &rows,
+        LINE,
+    );
 }
 
 /// An item key no text names: `INV:11`, else its code.
@@ -1681,7 +1709,13 @@ fn spells(
         .unwrap_or(Rect::ZERO);
     let bar = layout.control(id::SPELL_SCROLLS[0]).and_then(sheet::rect);
 
-    list(canvas, panels, (area, bar), &rows, ROW);
+    list(
+        canvas,
+        panels,
+        (area, bar, layout.control(id::SPELL_LIST)),
+        &rows,
+        ROW,
+    );
     enchantments(canvas, panels, layout, game, hero);
 }
 

@@ -408,6 +408,8 @@ pub fn show(
     if let Some(r) = layout.control(id::PORTRAIT).and_then(sheet::rect) {
         let pressed = canvas.press(r, ("portrait", id::PORTRAIT));
 
+        sheet::sound_of(&pressed, layout.control(id::PORTRAIT), Able::Enabled);
+
         asked.portrait = pressed.clicked().then_some(chosen.agent);
         asked.hovered = pressed.hovered().then_some(chosen.agent);
     }
@@ -479,6 +481,8 @@ fn cover(canvas: &mut Canvas<'_>, panels: &mut Panels, under: &Layout, site: Sit
         && let Some(r) = sheet::rect(c)
     {
         let pressed = canvas.press(r.translate(shift), ("site", SITE_BUTTON));
+
+        sheet::sound(&pressed, c, Able::Enabled);
 
         Canvas::tip(&pressed, c.tooltip.as_deref());
     }
