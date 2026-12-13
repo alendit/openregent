@@ -248,6 +248,10 @@ pub fn mini_row(
         };
         let response = canvas.press(r.intersect(clip), ("mini row", control));
 
+        if live && able == Able::Enabled {
+            crate::menu::arm(&response, c.kind);
+        }
+
         if live && let Some((record, set)) = c.art {
             let pic = Pic::of(record, set);
             let tick = if tick == Some(true) {
@@ -397,6 +401,8 @@ pub fn labels(
             canvas.fit = fit;
             let response = canvas.press(r, ("day", id::DAY));
 
+            crate::menu::arm(&response, None);
+
             Canvas::tip(
                 &response,
                 main.control(id::DAY).and_then(|c| c.tooltip.as_deref()),
@@ -530,6 +536,10 @@ pub fn toggle(canvas: &mut Canvas<'_>, c: &ShownControl, tick: Tick) -> bool {
         return false;
     };
     let response = canvas.press(r, ("toggle", control));
+
+    if State::of(c.flags) != State::Disabled {
+        crate::menu::arm(&response, c.kind);
+    }
     let pic = Pic::of(record, set);
     let look = sheet::look(&response, tick.shown_by(c.kind));
     let (slot, tone) = sheet::slot(canvas, pic, look, State::of(c.flags));
@@ -620,6 +630,11 @@ pub fn rage(
     match game.world.rage(game.program, game.local, temple) {
         Some(Rage::Ready(b)) => {
             let (slot, tone) = look(1, Able::of(b.ready), (hover, press));
+
+            if b.ready {
+                crate::menu::arm(&response, None);
+            }
+
             let said = tip::appended(text, &name, tip::line::PRICE, &[b.price.into()]);
 
             canvas.picture(pic.slot(slot), tone, cell.min);
@@ -694,6 +709,10 @@ pub fn spell_bar(
         let castable = offer.is_some_and(|o| o.ready);
         let chosen = offer.is_some_and(|o| orders.orders.mode == Mode::Spell(*o));
         let response = canvas.press(cell, ("spell", b.control));
+
+        if offer.is_some() {
+            crate::menu::arm(&response, None);
+        }
         let (_, hover, press) = sheet::look(&response, Tick::Clear);
         let able = lit(offer);
         let pic = Pic::of(b.record, b.set);

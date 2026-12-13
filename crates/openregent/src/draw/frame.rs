@@ -26,6 +26,7 @@
 //!    Ui::Bar        the column and bars, map's rect; a save   ui
 //!    Ui::Chat       the chat line                             chat
 //!    Ui::Over       the end's box and panels; the cursor's amount
+//!    Ui::Heard      the click a press on a panel's control made
 //!  PostUpdate       the view bounded again, after the panels moved it (a minimap
 //!                   drag), before the cameras take it; sound and music (audio)
 //! ```
@@ -80,6 +81,7 @@ pub enum Ui {
     Bar,
     Chat,
     Over,
+    Heard,
 }
 
 /// The sets, and the frame's systems in them.
@@ -108,7 +110,9 @@ pub fn plugin(app: &mut App) {
     .configure_sets(Update, Frame::End.run_if(in_game))
     .configure_sets(
         EguiPrimaryContextPass,
-        (Ui::Bar, Ui::Chat, Ui::Over).chain().run_if(in_game),
+        (Ui::Bar, Ui::Chat, Ui::Over, Ui::Heard)
+            .chain()
+            .run_if(in_game),
     )
     .add_systems(PreUpdate, chat::keys.in_set(Keys::Chat))
     .add_systems(PreUpdate, hotkey::press.in_set(Keys::Hot))
@@ -117,6 +121,7 @@ pub fn plugin(app: &mut App) {
         (ui::bar, ui::keep).chain().in_set(Ui::Bar),
     )
     .add_systems(EguiPrimaryContextPass, chat::line.in_set(Ui::Chat))
+    .add_systems(EguiPrimaryContextPass, ui::heard.in_set(Ui::Heard))
     .add_systems(
         EguiPrimaryContextPass,
         (

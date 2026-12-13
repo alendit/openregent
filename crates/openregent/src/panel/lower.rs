@@ -654,6 +654,10 @@ pub(super) fn inset_list(
 
         let response = canvas.press(shown, ("row", n));
 
+        if row.able == Able::Enabled {
+            crate::menu::arm(&response, Some(regent_core::data::smnu::Kind::Listbox));
+        }
+
         Canvas::tip(&response, row.tip.as_deref());
 
         if response.clicked() {

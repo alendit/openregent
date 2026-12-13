@@ -182,7 +182,11 @@ Sounds: a press going down on an enabled control plays a `WAVE` directly,
 by class: `CK05`, check and radio `CK04`, list box `CK07`; scroll bars,
 combo and text boxes none. Category 1, set by the effects volume. Letting
 go, hovering and a page change play nothing; Erase Victories' Yes clicks by
-its class. Tests: `a_button_clicks_five_a_check_four_a_list_seven_a_scroll_bar_none`,
+its class. The game's panels are the same dialogs on the same manager: the
+Options menu, its goals and questions, the bottom bar, the order panels and the
+spell bar click as the menus do, on the press, an enabled control only.
+**Inferred**: the minimap, the portrait, the equipment pictures and the
+building's housed icon (not shown to be dialog controls) stay silent. Tests: `a_button_clicks_five_a_check_four_a_list_seven_a_scroll_bar_none`,
 `every_click_is_a_shipped_wave`, `every_front_end_press_clicks_five`.
 `soundfx.cam`'s `OS01`–`OS10` ("OS Map", "OS Horn", "OS Candles"…), the
 room objects' sounds by name, are named by no executable or data file.

@@ -444,7 +444,7 @@ fn pressed(
 fn labelled(canvas: &mut Canvas<'_>, c: &ShownControl, able: Able) -> bool {
     let label = c.text.as_deref().map(broken);
 
-    sheet::dialog_button(canvas, c, label.as_deref(), able)
+    sheet::button(canvas, c, label.as_deref(), able)
 }
 
 /// `text` broken at each run of two or more spaces: "QUIT      MAJESTY"

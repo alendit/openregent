@@ -425,14 +425,7 @@ fn covered(
         };
         let held = (&mut state.options, &mut face.paused.0);
 
-        let asked = options::draw(&mut canvas, &layout, held, (goals, play, seat));
-
-        // The press going down on one of its buttons: its click.
-        let wave = crate::menu::click(ctx).and_then(|w| face.menu_art.clicks.get(&w).copied());
-
-        face.clicks.0.extend(wave);
-
-        match asked {
+        match options::draw(&mut canvas, &layout, held, (goals, play, seat)) {
             Some(Asked::Settings) => face.editor.open(&face.settings),
             Some(Asked::Save) => {
                 show_saves(
@@ -502,6 +495,21 @@ fn covered(
 pub enum Surrendered {
     No,
     Yes,
+}
+
+/// The click a press going down on a panel's control made this frame
+/// (`menu::arm`), last in the frame's passes, so none is left to play in
+/// the menus.
+pub fn heard(
+    mut contexts: bevy_egui::EguiContexts,
+    art: Res<crate::menu::Art>,
+    mut clicks: ResMut<crate::audio::ClickSounds>,
+) -> Result {
+    let wave = crate::menu::click(contexts.ctx_mut()?).and_then(|w| art.clicks.get(&w).copied());
+
+    clicks.0.extend(wave);
+
+    Ok(())
 }
 
 /// The open save or load dialog over the game, in the menus' art, and
