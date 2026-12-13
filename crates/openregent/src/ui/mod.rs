@@ -425,7 +425,14 @@ fn covered(
         };
         let held = (&mut state.options, &mut face.paused.0);
 
-        match options::draw(&mut canvas, &layout, held, (goals, play, seat)) {
+        let asked = options::draw(&mut canvas, &layout, held, (goals, play, seat));
+
+        // The press going down on one of its buttons: its click.
+        let wave = crate::menu::click(ctx).and_then(|w| face.menu_art.clicks.get(&w).copied());
+
+        face.clicks.0.extend(wave);
+
+        match asked {
             Some(Asked::Settings) => face.editor.open(&face.settings),
             Some(Asked::Save) => {
                 show_saves(

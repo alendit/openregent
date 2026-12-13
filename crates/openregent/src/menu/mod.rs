@@ -132,6 +132,7 @@ pub use cinema::{Layer, Video, full_screen};
 pub use drape::{Drape, lift, undraped};
 pub use freestyle::Freestyle;
 use paint::Shows;
+pub(crate) use paint::arm;
 pub use paint::click;
 pub use row::Lore;
 pub use scores::{Scores, Writes};

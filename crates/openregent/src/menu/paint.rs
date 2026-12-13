@@ -305,7 +305,7 @@ const CLICK: &str = "menu click";
 
 /// A press going down on an enabled control of class `kind`: its click
 /// (`menu::music::click`), heard once a pass ([`click`]).
-pub(super) fn arm(response: &egui::Response, kind: Option<Kind>) {
+pub(crate) fn arm(response: &egui::Response, kind: Option<Kind>) {
     let ctx = &response.ctx;
     let down = response.hovered() && ctx.input(|i| i.pointer.primary_pressed());
 

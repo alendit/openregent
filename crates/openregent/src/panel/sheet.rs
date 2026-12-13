@@ -385,6 +385,24 @@ pub fn button(canvas: &mut Canvas<'_>, c: &ShownControl, text: Option<&str>, abl
     stated(canvas, c, text, able).0
 }
 
+/// Whether a press going down on a button clicks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Sound {
+    Silent,
+    Click,
+}
+
+/// [`button`] of a dialog: a press going down on it, enabled, clicks as
+/// the menus' controls do (`menu::arm`).
+pub fn dialog_button(
+    canvas: &mut Canvas<'_>,
+    c: &ShownControl,
+    text: Option<&str>,
+    able: Able,
+) -> bool {
+    stated_with(canvas, c, text, (able, Sound::Click)).0
+}
+
 /// [`button`], and the state its text takes: lit while held.
 pub fn stated(
     canvas: &mut Canvas<'_>,
@@ -392,12 +410,26 @@ pub fn stated(
     text: Option<&str>,
     able: Able,
 ) -> (bool, State) {
+    stated_with(canvas, c, text, (able, Sound::Silent))
+}
+
+/// [`stated`], its press sounding as `sound` says.
+fn stated_with(
+    canvas: &mut Canvas<'_>,
+    c: &ShownControl,
+    text: Option<&str>,
+    (able, sound): (Able, Sound),
+) -> (bool, State) {
     let (Some(r), Some(id)) = (rect(c), c.id) else {
         return (false, able.state(c.flags));
     };
     let response = canvas.press(r, ("button", id, r.min.x.to_bits()));
     let look = look(&response, Tick::Clear);
     let state = able.state(c.flags).pressed(look.2);
+
+    if sound == Sound::Click && able == Able::Enabled {
+        crate::menu::arm(&response, c.kind);
+    }
 
     if let Some((record, set)) = c.art.filter(|&a| a != NO_ART) {
         let pic = Pic::of(record, set);
