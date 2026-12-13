@@ -86,7 +86,9 @@ impl Bar {
 /// the caller's canvas `c`, `scale` window pixels a bar pixel: each
 /// arrow made by `press` and drawn by `draw` (set past the bar's, slot),
 /// [`PRESSED`] while held, a click a `step`; the thumb made by `grab`.
-/// How far they move the text.
+/// How far they move the text. Over a text that fits (`most` 0), nothing
+/// is drawn and no arrow or thumb takes a click (**Game**: see
+/// `docs/formats/panels.md`, scroll bars).
 pub fn pass<C>(
     c: &mut C,
     (bar, scale): (&Bar, f32),
@@ -95,6 +97,10 @@ pub fn pass<C>(
     grab: impl Fn(&mut C, Rect) -> Response,
     draw: impl Fn(&mut C, i32, usize, Pos2),
 ) -> f32 {
+    if most <= 0.0 {
+        return 0.0;
+    }
+
     let mut moved = 0.0;
 
     for (rect, past, sign) in [(bar.up(), 0, -1.0), (bar.down(), DOWN, 1.0)] {
@@ -187,5 +193,48 @@ mod tests {
     fn a_text_that_fits_does_not_scroll() {
         assert!(most(300.0, 382.0).abs() < f32::EPSILON);
         assert!((most(423.0, 382.0) - 41.0).abs() < 1e-3);
+    }
+
+    /// Pass over `bar` scrolled to `most`: the pieces drawn or made to
+    /// take clicks, and the moves made.
+    fn passed(most: f32) -> (usize, f32) {
+        use bevy_egui::egui::{Context, Sense};
+        use std::cell::Cell;
+
+        let bar = panel_bar();
+        let drawn = Cell::new(0);
+        let mut moved = 0.0;
+
+        let mut output = Context::default().run_ui(bevy_egui::egui::RawInput::default(), |ui| {
+            moved = pass(
+                ui,
+                (&bar, 1.0),
+                (0.0, most, 10.0),
+                |ui, r, past| {
+                    drawn.set(drawn.get() + 1);
+                    ui.interact(r, ui.id().with(("a", past)), Sense::click())
+                },
+                |ui, r| {
+                    drawn.set(drawn.get() + 1);
+                    ui.interact(r, ui.id().with("t"), Sense::drag())
+                },
+                |_, _, _, _| drawn.set(drawn.get() + 1),
+            );
+        });
+
+        output.textures_delta.clear();
+
+        (drawn.get(), moved)
+    }
+
+    #[test]
+    fn a_bar_over_text_that_fits_draws_nothing() {
+        assert_eq!(passed(most(186.0, 186.0)), (0, 0.0));
+        assert_eq!(passed(0.0), (0, 0.0));
+    }
+
+    #[test]
+    fn a_bar_over_text_that_overflows_draws_arrows_and_thumb() {
+        assert_eq!(passed(most(187.0, 186.0)).0, 3 + 3);
     }
 }

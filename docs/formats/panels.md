@@ -737,7 +737,8 @@ ruin or body (`Input::Clear`).
 25×10, the same size whatever the page). The thumb sits
 `(pos − min) × (track − thumb) / (max − min)` down the track and drags.
 **Game**: a list that fits shows neither arrows nor thumb (captures of the
-palace and a guild); scrolled to the top, the thumb lies under the up
+palace and a guild, and the downloaded quests' page: the frame's own empty
+rail and arrow boxes stay); scrolled to the top, the thumb lies under the up
 arrow (a capture). **Inferred**: the track is the bar less both arrows;
 arrow slot 1 (pink) while pressed. Whether a track click pages is not read.
 The quest pages' bars name `INDs` 1000: arrows 25×27, thumb 23×27, drawn
