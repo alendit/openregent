@@ -107,6 +107,20 @@ impl Font {
         self.block(0, GLYPH_BLOCK).map(|[_, y0, _, y1]| y1 - y0)
     }
 
+    /// From a line's top to the middle of its capitals, `H`'s glyph box;
+    /// `None` without `H` or a line height ([`Font::line`]).
+    #[must_use]
+    pub fn middle(&self) -> Option<f32> {
+        let [_, y0, _, y1] = self.block(usize::from(b'H'), GLYPH_BLOCK)?;
+
+        self.line().filter(|&line| line > 0)?;
+
+        #[allow(clippy::cast_precision_loss, reason = "a glyph's pixels")]
+        let middle = self.metrics().ascent as f32 + (y0 + y1) as f32 / 2.0;
+
+        Some(middle)
+    }
+
     /// How far `c` moves the pen in a line: its advance and the spacing
     /// after all but a space; 0 without a glyph.
     #[must_use]

@@ -138,12 +138,13 @@ pub fn rect(c: &ShownControl) -> Option<Rect> {
 }
 
 /// Where a control's text goes: its text rectangle (key 42), from its
-/// corner, else the whole. HEROES' (22, 4) 68×18 lies right of its icon.
+/// corner, cut to the control (the spell buttons' run 12 past it), else
+/// the whole. HEROES' (22, 4) 68×18 lies right of its icon.
 #[must_use]
 pub fn words(c: &ShownControl) -> Option<Rect> {
     rect(c).map(|r| {
         c.text_rect
-            .map_or(r, |t| fit::rect(t).translate(r.min.to_vec2()))
+            .map_or(r, |t| fit::rect(t).translate(r.min.to_vec2()).intersect(r))
     })
 }
 
@@ -606,6 +607,29 @@ mod tests {
         assert!(one_line("Market Day", 80.0, 120.0));
         assert!(!one_line("Train Intelligence", 130.0, 120.0));
         assert!(!one_line("Teleportation\nAmulets", 90.0, 120.0));
+    }
+
+    /// `AP66`'s spell buttons are 20 tall, their text rectangles 30 from
+    /// 2 down: cut to the button. One inside its control is kept.
+    #[test]
+    fn a_text_rectangle_is_cut_to_its_control() {
+        let shown = |rect, text| ShownControl {
+            rect: Some(rect),
+            text_rect: Some(text),
+            ..ShownControl::default()
+        };
+        let at = |x, y, width, height| regent_core::data::smnu::Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+
+        let spell = shown(at(30, 62, 162, 20), at(3, 2, 120, 30));
+        let recruit = shown(at(7, 190, 94, 27), at(3, 1, 56, 25));
+
+        assert_eq!(words(&spell), Some(fit::rect(at(33, 64, 120, 18))));
+        assert_eq!(words(&recruit), Some(fit::rect(at(10, 191, 56, 25))));
     }
 
     /// Every `.rs` file under `dir`, with its text.

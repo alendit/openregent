@@ -251,8 +251,9 @@ impl Canvas<'_> {
         self.painter().rect_filled(self.fit.rect(rect), 0.0, colour);
     }
 
-    /// `text` on one line in panel rectangle `rect`, centred up and down,
-    /// in font `record`; markup sets colours, `colour` the rest.
+    /// `text` on one line in panel rectangle `rect`, centred up and down
+    /// ([`font::Font::centred`]), in font `record`; markup sets
+    /// colours, `colour` the rest.
     pub fn text(
         &mut self,
         record: FourCc,
@@ -271,7 +272,7 @@ impl Canvas<'_> {
             Align::Left => rect.left() + PAD,
             Align::Centre => rect.center().x - font.width(self.ui.ctx(), fit.scale, &line) / 2.0,
         };
-        let pen = pos2(x, rect.center().y + cap / 2.0);
+        let pen = pos2(x, rect.top() + font.centred(rect.height()) + cap / 2.0);
         // Room below for descenders: a line's rectangle is about its capitals.
         let room = rect.expand2(vec2(1.0, cap / 2.0));
 

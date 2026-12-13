@@ -1037,6 +1037,12 @@ pictures).
 | 33 | the tooltip: a second `STRT` text, shown on the [tooltip line](#the-tooltip-line) |
 | 36 | text colours by state, `0x80rrggbb` (role 3) |
 | 49 | the hot key letter's colours (role 4): the label's first letter that is the hot key |
+| 42 | the text's rectangle, from the control's corner, cut to the control: the spell buttons' (`AP66`–`AP72`, `MX07`) run 12 or 13 past it |
+
+A control's line is centred whole, ascent and descent, not by its capitals,
+halves down, never above its rectangle: `fnt4` (10 and 5) in a spell button's
+18 starts 1 down, its capitals' middle the button's (openregent
+`Font::centred`).
 
 **Game** (a capture of the main menu): the blue letter is the hot key's: CINEMATIC's
 'I', none on EXIT GAME (Escape). The capture's blue (0, 0, 224) and navy
