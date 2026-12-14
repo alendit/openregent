@@ -744,6 +744,11 @@ arrow slot 1 (pink) while pressed. Whether a track click pages is not read.
 The quest pages' bars name `INDs` 1000: arrows 25×27, thumb 23×27, drawn
 centred on the arrows (**Inferred** from a capture of a quest's start).
 openregent's `scroll::Bar` holds the geometry for both.
+The rail behind a bar is the frame's own art in every original panel. The
+expansion's list boxes (`INx1` 1024 to 1026) hold one with the arrows' boxes,
+which openregent cuts into ends and a tiled track (`scroll::rail`) for a bar
+on a frame with none: the mods page's description, a combo box's list
+(**Inferred**: not read from the original).
 
 ### The message scroll
 
