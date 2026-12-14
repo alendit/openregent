@@ -331,20 +331,6 @@ fn menus(
         .video_upscale
         .unwrap_or(settings.enhancements.video_upscale);
     settings.enhancements.shadows = cli.mode.shadows.unwrap_or(settings.enhancements.shadows);
-    settings.enhancements.cast = cli.mode.cast.unwrap_or(settings.enhancements.cast);
-    settings.enhancements.sun_direction = cli
-        .mode
-        .sun_direction
-        .unwrap_or(settings.enhancements.sun_direction);
-    settings.enhancements.sun_elevation = cli
-        .mode
-        .sun_elevation
-        .unwrap_or(settings.enhancements.sun_elevation);
-    settings.enhancements.sun_size = cli.mode.sun_size.unwrap_or(settings.enhancements.sun_size);
-    settings.enhancements.self_shadows = cli
-        .mode
-        .self_shadows
-        .unwrap_or(settings.enhancements.self_shadows);
     settings.enhancements.rings = cli.mode.rings.unwrap_or(settings.enhancements.rings);
     settings.enhancements.side_ring = cli
         .mode
@@ -361,8 +347,7 @@ fn menus(
     settings.enhancements.wind |= cli.mode.wind_at.is_some();
 
     // Asking for an experimental key on the command line turns them on.
-    settings.enhancements.experimental |=
-        cli.mode.cast.is_some() || cli.mode.self_shadows.is_some() || cli.mode.wind_at.is_some();
+    settings.enhancements.experimental |= cli.mode.wind_at.is_some();
     settings.enhancements.wind_amplitude = cli
         .mode
         .wind_amplitude

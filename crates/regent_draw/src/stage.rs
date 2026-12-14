@@ -247,7 +247,7 @@ pub fn pan(
 #[derive(Component)]
 pub struct WorldCamera;
 
-/// A camera that draws the world (`crate::frame`): 3D, orthographic with
+/// A camera that draws the world: 3D, orthographic with
 /// the 2D camera's depth range (`-1000 ..= 1000`, so every draw depth is
 /// where it was), and none of 3D's defaults that change colours or
 /// coverage: MSAA (averages the shadows' coverage in alpha), tonemapping,
@@ -272,10 +272,8 @@ pub fn eye() -> impl Bundle {
     )
 }
 
-/// Bevy's shadow maps' texels a side while nothing casts: the
-/// directional one also while no model does (`sun`), the point lights'
-/// always, as there are none. Bevy allocates both whether or not a light
-/// draws into them: by default 2048² and a 1024² cube, about 40 MB.
+/// Bevy's shadow maps' texels a side: no light casts. Bevy allocates both
+/// whether or not a light draws into them: by default 2048² and a 1024² cube, about 40 MB.
 pub const IDLE_SHADOW_MAP: usize = 1;
 
 /// Light clusters worked out on the CPU, not the GPU: with no point or

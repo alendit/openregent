@@ -9,8 +9,7 @@ use bevy::prelude::*;
 use regent_core::content::imagery::{self, Animation, Blitted, FrameSource, Pose};
 use regent_core::data::catalogue::Catalogue;
 use regent_core::data::fourcc::FourCc;
-use regent_core::data::imag::{Blit, Pass, SetKind};
-use regent_core::sim::footprint::ArtRect;
+use regent_core::data::imag::{Blit, Pass};
 use regent_core::sim::movement::action::frame_ms;
 use regent_core::view::raster::blend;
 use regent_core::view::{Backdrop, Ink, PaletteSource, Sprite as Frame};
@@ -205,7 +204,6 @@ fn picture(
                 gust: Gust::STILL,
                 feet,
                 sampling: Sampling::Nearest,
-                painted: crate::material::Painted::Kept,
                 table: crate::instance::TABLE,
                 on: crate::material::On::Own,
             }))
@@ -233,10 +231,6 @@ pub struct Cel {
     pub body: Picture,
     /// What draws the shadow, absent on a frame that casts none.
     pub band: Option<Handle<material::Band>>,
-    /// The band's indices where a model casts the ground shadow: what is
-    /// left to draw, a flag or a fire's smoke ([`keep_parts`]). Absent if
-    /// nothing is.
-    pub aloft: Option<Aloft>,
     /// A translucent frame's lift, clearing the shadow's coverage under it
     /// ([`crate::soft::lifts`]); absent on an opaque one.
     pub lift: Option<Handle<material::Body>>,
@@ -249,16 +243,6 @@ pub struct Cel {
     /// Its texels in its texture: its sheet page's rectangle, or all of
     /// its own; its instances' rows carry it ([`crate::instance`]).
     pub frame: Framed,
-}
-
-/// A band's pictures where a model casts the ground shadow ([`Cel::aloft`]).
-#[derive(Clone)]
-pub struct Aloft {
-    pub indices: Handle<Image>,
-    /// `indices`' feet ([`crate::lie::feet`]): holes cut runs short.
-    pub feet: Handle<Image>,
-    /// Its band's page, or textures of its own, tile-sized.
-    pub on: crate::material::On,
 }
 
 /// One layer of a descriptor's picture, ready to place.
@@ -479,59 +463,6 @@ fn nudged(
     Some(cel)
 }
 
-/// Fill [`Cel::aloft`] on a piece's `drawings` in set `set`, standing on
-/// `stands`: a damage stage's overlays (flames and smoke on layers over
-/// the building) whole, any other frame's pixels [`Frame::aloft`].
-pub fn keep_parts(
-    drawings: &mut [Drawing],
-    (set, stands): (u16, Option<ArtRect>),
-    corpus: &Corpus,
-    store: &mut Store,
-) {
-    let damage = SetKind::from_id(set) == SetKind::Die;
-
-    for drawing in drawings {
-        let overlay = damage && drawing.part > 0 && drawing.pass == Pass::First;
-        let posed = drawing.posed();
-
-        // Made just now, so not yet shared.
-        let Some(cels) = Arc::get_mut(&mut drawing.cels) else {
-            continue;
-        };
-
-        for cel in cels.iter_mut().flatten() {
-            let Some(band) = &cel.band else { continue };
-            let band = store.bands.get(band);
-            let ramps = band.map_or_default(|band| band.ramps);
-
-            cel.aloft = if overlay {
-                band.map(|band| Aloft {
-                    indices: band.indices.clone(),
-                    feet: band.feet.clone(),
-                    on: band.on,
-                })
-            } else {
-                stands
-                    .and_then(|stands| {
-                        let (archive, index) = cel.tile;
-                        let frame = Frame::at(&corpus.catalogue, archive, index)?.ok()?;
-                        let moved = posed + texture::anchor(&frame) - cel.anchor;
-
-                        #[allow(clippy::cast_possible_truncation, reason = "whole art pixels")]
-                        let shift = (moved.x as i32, -moved.y as i32);
-
-                        texture::without_shadow(&frame, |i| frame.aloft(i, stands, shift))
-                    })
-                    .map(|image| Aloft {
-                        feet: store.images.add(crate::lie::feet(&image, ramps)),
-                        indices: store.images.add(image),
-                        on: crate::material::On::Own,
-                    })
-            };
-        }
-    }
-}
-
 /// One frame of a layer as materials. `None` for tiles past the archive
 /// end, sentinels, frames the unit draw blits no tile for
 /// ([`FrameSource::tile`]), or zero-sized canvases.
@@ -551,7 +482,6 @@ pub fn cel(
     Some(Cel {
         body,
         band,
-        aloft: None,
         lift,
         size,
         anchor,
@@ -589,7 +519,6 @@ mod tests {
             Some(Cel {
                 body: Picture::Colour(Handle::default()),
                 band: None,
-                aloft: None,
                 lift: None,
                 size: Vec2::ONE,
                 anchor: Vec2::ZERO,

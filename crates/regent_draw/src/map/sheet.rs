@@ -772,7 +772,6 @@ impl Sheet {
         Some(Cel {
             body: Picture::Indexed(body),
             band,
-            aloft: None,
             lift,
             size,
             anchor,
@@ -851,7 +850,6 @@ impl Sheet {
                     gust: Gust::STILL,
                     feet: page.feet.clone(),
                     sampling: Sampling::Nearest,
-                    painted: material::Painted::Kept,
                     table: crate::instance::TABLE,
                     on: material::On::Sheet,
                 })

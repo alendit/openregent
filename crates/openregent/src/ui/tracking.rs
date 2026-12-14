@@ -13,8 +13,7 @@
 //!               drawing, a building's exit, or where it stopped;
 //!               Inset: its ground's rect
 //!  the camera   layers 0 (the world), OVERLAY (bars), INSET_LAYER (its
-//!               ground past the main sheet), LIT_LAYER (the models'
-//!               sun, its own cascade: sun::fitted); one texel an art pixel,
+//!               ground past the main sheet); one texel an art pixel,
 //!               shadows resolved into the image, as the world image is;
 //!               every EVERY drawn frames
 //!  the column   the image in APMK 2002's rect, bilinear: 0.5 of the art
@@ -38,7 +37,6 @@ use regent_draw::map::redraw::{INSET_LAYER, Inset};
 use regent_draw::present::OVERLAY;
 use regent_draw::shadow;
 use regent_draw::stage::View;
-use regent_draw::sun;
 
 use crate::files::config::Settings;
 use crate::game::seen::Watch;
@@ -210,7 +208,7 @@ fn spawn(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
             handle: image.clone(),
             scale_factor: 1.0,
         }),
-        RenderLayers::from_layers(&[0, OVERLAY, INSET_LAYER, sun::LIT_LAYER]),
+        RenderLayers::from_layers(&[0, OVERLAY, INSET_LAYER]),
     ));
     commands.insert_resource(Picture { image, id: None });
 }

@@ -107,10 +107,6 @@ fn the_app_runs_headless_for_some_frames() {
 
     let mut app = menu_app(menu, (maker, nobody()), 1.0, settings, Display::Headless);
 
-    // The one test with no shadow models (the others have the guardhouse's):
-    // a player with an empty model folder.
-    app.insert_resource(regent_draw::sun::model::Proxies::default());
-
     // A game frame each drawn frame, whatever the machine's pace.
     let frame = Duration::from_millis(MS_PER_FRAME.into());
 

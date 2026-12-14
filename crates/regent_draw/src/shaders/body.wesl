@@ -3,17 +3,13 @@
 // The blitter's branch, minus the shadow half: 255 draws nothing and 247 to
 // 254 are an operation rather than a colour, so this pass leaves both to
 // somebody else. See `regent_core::view::shade`. Under `SHARP` and `SNAP`, read
-// sharp-bilinear on the pixels (`regent_draw::smooth`). An opaque one
-// writes the models' shadows on it as coverage (`lit.wesl`); one of a
-// building with a model at its point on the model, never in its own
-// shadow (`regent_draw::sun::relief`). Each instance reads its row of
-// `table` by its tag (`regent_draw::instance`): its footing, and under
+// sharp-bilinear on the pixels (`regent_draw::smooth`). Each instance
+// reads its row of `table` by its tag (`regent_draw::instance`): under
 // `SHEET` its frame's rectangle in the page (`regent_draw::map::sheet`);
 // else the frame is the whole texture.
 
 import bevy_pbr::render::mesh_functions;
 import bevy_pbr::render::view_transformations::position_world_to_clip;
-import regent_draw::shaders::lit::{covered, shade, sunward, upright};
 import regent_draw::shaders::sway::{Gust, swayed};
 @if(SNAP)
 import bevy_pbr::render::mesh_view_bindings::view;
@@ -25,20 +21,10 @@ import regent_draw::shaders::smooth::{blend, mixed};
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var indices: texture_2d<u32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var palette: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> wind: Gust;
-@group(constants::MATERIAL_BIND_GROUP) @binding(3) var stands: texture_2d<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(4) var relief: texture_2d_array<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(5) var table: texture_2d<u32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var table: texture_2d<u32>;
 
 // `regent_draw::instance::WIDTH`: rows a texture row of `table`.
 const ROWS_ACROSS: u32 = 1024u;
-
-// `regent_draw::sun::relief`'s constants (a test there checks them): the
-// texel whose corner is the anchor, a tag's slot marker, and a texel the
-// model shades itself.
-const ANCHOR_COLUMN: i32 = 192;
-const ANCHOR_ROW: i32 = 224;
-const SLOT_TAG: u32 = 0x7F800000u;
-const SHADED: f32 = 1000000000.0;
 
 struct Vertex {
     @builtin(instance_index) instance_index: u32,
@@ -50,12 +36,8 @@ struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) world_position: vec4<f32>,
     @location(1) uv: vec2<f32>,
-    // Its footing's flat ground height, as bits (`regent_draw::sun::stand`),
-    // or its building's slot (`relief::model_tag`); 0 none: no models'
-    // shadows.
-    @location(2) @interpolate(flat) footing: u32,
     // The frame's texels in the texture: x, y, width, height.
-    @location(3) @interpolate(flat) frame: vec4<u32>,
+    @location(2) @interpolate(flat) frame: vec4<u32>,
 };
 
 // Instance `at`'s row: its tag, rectangle x | y << 16, width |
@@ -117,7 +99,6 @@ fn vertex(vertex: Vertex) -> VertexOutput {
 }
 
     out.uv = vertex.uv;
-    out.footing = row.x;
     out.frame = framed(row);
 
     return out;
@@ -146,36 +127,6 @@ fn tap(at: vec2<i32>, fallback: vec4<f32>, frame: vec4<u32>) -> vec4<f32> {
     return select(fallback, colour, colour.a > 0.0);
 @else
     return colour;
-}
-
-// The models' shadow on the pixel drawn at `drawn` (`pixel` on the
-// target) of a body tagged `tag`: upright over its footing, or on its
-// building's model, none where the model shades itself.
-fn received(tag: u32, drawn: vec2<f32>, pixel: vec2<f32>) -> f32 {
-    if (tag & SLOT_TAG) != SLOT_TAG {
-        return covered(upright(drawn, bitcast<f32>(tag)), pixel);
-    }
-
-    // The slot: anchor x, y, the footing's flat ground, the layer.
-    let stand = textureLoad(stands, vec2<u32>(tag & ~SLOT_TAG, 0u), 0);
-    let local = floor(drawn - stand.xy);
-    let at = vec2<i32>(i32(local.x) + ANCHOR_COLUMN, ANCHOR_ROW - 1 - i32(local.y));
-    let size = vec2<i32>(textureDimensions(relief));
-    // Depth over the upright point, and lift toward the sun; off the
-    // grid upright, as a pixel the model does not cover.
-    var texel = vec2<f32>(0.0);
-
-    if all(at >= vec2<i32>(0)) && all(at < size) {
-        texel = textureLoad(relief, at, i32(stand.w), 0).rg;
-    }
-
-    if texel.x >= SHADED {
-        return 0.0;
-    }
-
-    let point = upright(drawn, stand.z) + vec3<f32>(0.0, 0.0, texel.x);
-
-    return covered(sunward(point, texel.y), pixel);
 }
 
 @fragment
@@ -232,14 +183,7 @@ fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32> {
 }
 @else {
     // Opaque, and the alpha matters: it is the channel soft shadows write
-    // their coverage into, so anything drawn sets it: none, or the
-    // models' shadow on the pixel (`received`).
-    var alpha = 1.0;
-
-    if mesh.footing != 0u {
-        alpha = shade(received(mesh.footing, mesh.world_position.xy, mesh.position.xy));
-    }
-
-    return vec4<f32>(shown.rgb, alpha);
+    // their coverage into, so anything drawn sets it: none.
+    return vec4<f32>(shown.rgb, 1.0);
 }
 }

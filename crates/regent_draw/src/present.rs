@@ -631,17 +631,13 @@ fn route(
             handle: image.clone(),
             scale_factor: 1.0,
         });
-        commands
-            .entity(entity)
-            .insert(RenderLayers::from_layers(&[0, crate::sun::LIT_LAYER]));
+        commands.entity(entity).insert(RenderLayers::layer(0));
     } else {
         camera.viewport = camera.viewport.take().or(shown.viewport.take());
         *target = RenderTarget::Window(WindowRef::Primary);
-        commands.entity(entity).insert(RenderLayers::from_layers(&[
-            0,
-            OVERLAY,
-            crate::sun::LIT_LAYER,
-        ]));
+        commands
+            .entity(entity)
+            .insert(RenderLayers::from_layers(&[0, OVERLAY]));
 
         if let Projection::Orthographic(ortho) = &mut *projection {
             ortho.scaling_mode = ScalingMode::WindowSize;

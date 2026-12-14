@@ -33,7 +33,6 @@ pub use regent_draw::art::fsr::VideoUpscale;
 pub use regent_draw::present::ViewUpscale;
 pub use regent_draw::ring::Rings;
 pub use regent_draw::shadow::Shadows;
-pub use regent_draw::sun::Cast;
 use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
@@ -378,7 +377,6 @@ choices! {
     VideoUpscale { Linear => "Smooth", Fsr => "FSR" }
     Shadows { Blend => "Stacked", Soft => "Soft" }
     Rings { Art => "Original art", Native => "Drawn", Modern => "Modern" }
-    Cast { Painted => "Painted", Models => "From models" }
 }
 
 /// Departures from the original (`docs/openregent/enhancements.md`). The
@@ -398,9 +396,9 @@ pub struct Enhancements {
         classic = false
     )]
     pub speed_keys: bool,
-    /// L lifts the fog; O draws the casting models in place of their sprites.
+    /// L lifts the fog.
     #[setting(
-        about = "Testing keys: L lifts the fog of war; O shows the 3D models that cast shadows in place of their buildings.",
+        about = "Testing keys: L lifts the fog of war.",
         show = Hidden,
         kept
     )]
@@ -523,42 +521,6 @@ pub struct Enhancements {
         range = WIND_REACHES
     )]
     pub wind_amplitude: f32,
-    #[setting(
-        name = "Building shadows",
-        about = "Painted into the buildings' pictures, or cast from 3D models of the buildings by a single sun, onto hills and other things too. Only with soft shadows.",
-        gate = Experimental,
-        default = Cast::Painted
-    )]
-    pub cast: Cast,
-    /// Degrees from screen right toward the viewer.
-    #[setting(
-        about = "Where the sun is, in degrees from the right of the screen towards you. Shadows fall the other way.",
-        gate = Experimental,
-        default = 29.0,
-        range = SUN_DIRECTIONS
-    )]
-    pub sun_direction: f32,
-    #[setting(
-        about = "How high the sun is, in degrees above the ground.",
-        gate = Experimental,
-        default = 50.0,
-        range = SUN_ELEVATIONS
-    )]
-    pub sun_elevation: f32,
-    /// Degrees; 0, a shadow as sharp all along.
-    #[setting(
-        about = "How large the sun looks, in degrees. A larger sun makes a shadow softer the further it falls from its building; 0 keeps shadows sharp.",
-        gate = Experimental,
-        default = regent_draw::sun::cast::SIZE,
-        range = SUN_SIZES
-    )]
-    pub sun_size: f32,
-    /// For sprites with their painted self-shade removed.
-    #[setting(
-        about = "With shadows from models, each building also shades itself. Meant for pictures without painted shading: the original pictures get darker twice.",
-        gate = Experimental
-    )]
-    pub self_shadows: bool,
 }
 
 /// A set of [`Enhancements`] picked at once. Not stored: read from the
@@ -608,22 +570,6 @@ impl Enhancements {
         }
     }
 
-    /// [`Enhancements::cast`], while experimental keys take effect.
-    #[must_use]
-    pub const fn cast_now(&self) -> Cast {
-        if self.experimental {
-            self.cast
-        } else {
-            Cast::Painted
-        }
-    }
-
-    /// [`Enhancements::self_shadows`], while experimental keys take effect.
-    #[must_use]
-    pub const fn self_shadows_now(&self) -> bool {
-        self.experimental && self.self_shadows
-    }
-
     /// The wind's lean: 0 unless it and experimental keys are on.
     #[must_use]
     pub const fn wind_now(&self) -> f32 {
@@ -637,15 +583,6 @@ impl Enhancements {
 
 /// [`Enhancements::wind_amplitude`]'s range: art pixels.
 pub const WIND_REACHES: RangeInclusive<f32> = 0.0..=regent_draw::wind::MOST;
-
-/// [`Enhancements::sun_direction`]'s range: degrees.
-pub const SUN_DIRECTIONS: RangeInclusive<f32> = -180.0..=180.0;
-
-/// [`Enhancements::sun_elevation`]'s range: degrees.
-pub const SUN_ELEVATIONS: RangeInclusive<f32> = 10.0..=89.0;
-
-/// [`Enhancements::sun_size`]'s range: degrees.
-pub const SUN_SIZES: RangeInclusive<f32> = 0.0..=8.0;
 
 /// Where the settings live; `None` with no config directory.
 pub fn path() -> Option<PathBuf> {
@@ -1182,52 +1119,6 @@ mod tests {
         assert!(settings.enhancements.smooth_zoom);
     }
 
-    /// Painted shadows by default; the models' sun read, one out of its
-    /// range at its default.
-    #[test]
-    #[allow(clippy::float_cmp, reason = "read back exactly")]
-    fn the_cast_and_sun_are_read() {
-        let settings = lenient(
-            "[enhancements]\ncast = \"models\"\nsun_direction = 45.0\nsun_elevation = 95.0\n",
-        );
-
-        assert_eq!(Settings::default().enhancements.cast, Cast::Painted);
-        assert_eq!(
-            settings.map(|s| (
-                s.enhancements.cast,
-                s.enhancements.sun_direction,
-                s.enhancements.sun_elevation
-            )),
-            Ok((Cast::Models, 45.0, 50.0))
-        );
-    }
-
-    /// The sun's size: read; out of its range, or not a number, at its
-    /// default.
-    #[test]
-    #[allow(clippy::float_cmp, reason = "read back exactly")]
-    fn the_sun_size_is_read() {
-        let size = |text: &str| lenient(text).map(|s| s.enhancements.sun_size);
-        let default = Settings::default().enhancements.sun_size;
-
-        assert_eq!(default, regent_draw::sun::cast::SIZE);
-        assert_eq!(size("[enhancements]\nsun_size = 3.5\n"), Ok(3.5));
-        assert_eq!(size("[enhancements]\nsun_size = 0.0\n"), Ok(0.0));
-        assert_eq!(size("[enhancements]\nsun_size = 20.0\n"), Ok(default));
-        assert_eq!(size("[enhancements]\nsun_size = \"big\"\n"), Ok(default));
-    }
-
-    /// Off by default; read; a bad value takes the default.
-    #[test]
-    fn self_shadows_are_off_by_default_and_read() {
-        let on = lenient("[enhancements]\nself_shadows = true\n");
-        let bad = lenient("[enhancements]\nself_shadows = \"yes\"\n");
-
-        assert!(!Settings::default().enhancements.self_shadows);
-        assert_eq!(on.map(|s| s.enhancements.self_shadows), Ok(true));
-        assert_eq!(bad.map(|s| s.enhancements.self_shadows), Ok(false));
-    }
-
     #[test]
     fn smooth_position_is_on_by_default() {
         assert!(Settings::default().enhancements.smooth_position);
@@ -1580,8 +1471,8 @@ mod tests {
     #[test]
     fn presets_leave_experimental_values_alone() {
         let tuned = Enhancements {
-            cast: Cast::Models,
-            sun_size: 1.0,
+            wind: true,
+            wind_amplitude: 1.0,
             debug_keys: true,
             ..Enhancements::default()
         };
@@ -1600,8 +1491,6 @@ mod tests {
     #[allow(clippy::float_cmp, reason = "exact in binary")]
     fn the_experimental_switch_gates_its_keys() {
         let off = Enhancements {
-            cast: Cast::Models,
-            self_shadows: true,
             wind: true,
             ..Enhancements::default()
         };
@@ -1611,11 +1500,7 @@ mod tests {
         };
 
         assert!(!Settings::default().enhancements.experimental);
-        assert_eq!(off.cast_now(), Cast::Painted);
-        assert!(!off.self_shadows_now());
         assert_eq!(off.wind_now(), 0.0);
-        assert_eq!(on.cast_now(), Cast::Models);
-        assert!(on.self_shadows_now());
         assert_eq!(on.wind_now(), on.wind_amplitude);
     }
 

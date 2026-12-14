@@ -445,21 +445,6 @@ fn art_overrides() -> Option<PathBuf> {
     }
 }
 
-/// The user's model folder (`regent_draw::sun::model`): glTF or OBJ files
-/// named by a unit's code, adding or replacing shadow proxies; `None`
-/// with no data directory, and in tests.
-#[cfg_attr(test, allow(dead_code, reason = "tests draw a fixture"))]
-fn model_overrides() -> Option<PathBuf> {
-    if cfg!(test) {
-        None
-    } else {
-        dirs::data_dir().map(|d| {
-            d.join(crate::files::env::OWN)
-                .join(regent_draw::sun::model::DIR)
-        })
-    }
-}
-
 /// The art override folder scanned at start.
 fn overrides(mut art: ResMut<art::Art>) {
     art.rescan();
@@ -489,16 +474,6 @@ fn base(speed: Option<f32>, settings: Settings, output: (Display, Sound)) -> App
     let mut app = App::new();
     let starts = speed.unwrap_or_else(|| settings.game.speed.factor());
 
-    // The shadow proxies, the user's folder over the shipped ones: before
-    // the plugins, which size their textures by the count at start.
-    // Tests draw the guardhouse's model, none shipped.
-    #[cfg(test)]
-    app.insert_resource(crate::testdata::proxies());
-    #[cfg(not(test))]
-    app.insert_resource(regent_draw::sun::model::Proxies::load(
-        model_overrides().as_deref(),
-    ));
-
     app.add_plugins(defaults(output, settings.ui.window))
         .add_plugins((EguiPlugin::default(), crate::ui::typeface::TypefacePlugin))
         .add_plugins((art::side::Plugin, art::gpu::Plugin, art::fsr::Plugin))
@@ -506,7 +481,6 @@ fn base(speed: Option<f32>, settings: Settings, output: (Display, Sound)) -> App
             material::Plugin,
             regent_draw::ring::Plugin,
             shadow::Plugin,
-            regent_draw::sun::Plugin,
             present::Plugin,
             regent_draw::smooth::Plugin,
             regent_draw::veil::Plugin,
@@ -583,7 +557,6 @@ fn base(speed: Option<f32>, settings: Settings, output: (Display, Sound)) -> App
             (
                 upscaling.before(present::Present),
                 shadowing,
-                sunning,
                 winding,
                 world_shown.before(present::Present),
             ),
@@ -642,36 +615,6 @@ fn shadowing(settings: Res<Settings>, mut shadows: ResMut<regent_draw::shadow::S
     shadows.set_if_neq(settings.enhancements.shadows);
 }
 
-/// The settings' cast, sun and self-shadows, for `regent_draw::sun`:
-/// painted under blended shadows.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "a Bevy system takes its parameters by value"
-)]
-fn sunning(settings: Res<Settings>, mut sun: ResMut<regent_draw::sun::Sun>) {
-    let e = &settings.enhancements;
-
-    // The models' shadows are coverage, which only soft shadows resolve.
-    let cast = match e.shadows {
-        regent_draw::shadow::Shadows::Soft => e.cast_now(),
-        regent_draw::shadow::Shadows::Blend => regent_draw::sun::Cast::Painted,
-    };
-
-    sun.set_if_neq(regent_draw::sun::Sun {
-        cast,
-        light: regent_draw::sun::cast::Light {
-            direction: e.sun_direction,
-            elevation: e.sun_elevation,
-            size: e.sun_size,
-        },
-        own: if e.self_shadows_now() {
-            regent_draw::sun::Own::Cast
-        } else {
-            regent_draw::sun::Own::Painted
-        },
-    });
-}
-
 /// The settings' wind, for `regent_draw::wind`: its lean, 0 when off.
 #[allow(
     clippy::needless_pass_by_value,
@@ -693,7 +636,7 @@ fn cameras(mut commands: Commands, mut egui: ResMut<EguiGlobalSettings>) {
     egui.enable_cursor_icon_updates = false;
 
     // MSAA off on both: the shadow pass keeps a ramp index in alpha, and
-    // the two share a colour target. The world's is 3D (`regent_draw::frame`).
+    // the two share a colour target. The world's is 3D (`stage::eye`).
     commands.spawn((stage::eye(), stage::WorldCamera, shadow::Resolve));
     commands.spawn((
         PrimaryEguiContext,

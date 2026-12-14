@@ -26,11 +26,6 @@
 //! 82%, its art eight `Die` sets, so `Die-7`; Wizards Tower #1 at 240 of
 //! 250 lost 4%, `Die-1`.
 
-/// `Die` stages drawing the finished building's picture: the first two of
-/// eight, so up to a quarter of its hit points lost; its fires show, the
-/// wreck does not. **Measured**.
-pub const UNMARKED: u16 = 2;
-
 /// `Build`, the first construction stage.
 pub const BUILD: u16 = 0x50;
 

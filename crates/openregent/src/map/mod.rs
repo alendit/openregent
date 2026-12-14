@@ -1,7 +1,6 @@
 //! What is drawn on the map: the world's pieces, fog, effects, labels,
 //! selection, and the view's zoom and pan.
 
-pub(crate) mod cast;
 pub(crate) mod cursor;
 pub(crate) mod early;
 pub(crate) mod effects;

@@ -22,7 +22,7 @@ autosave = "off"
 
 [enhancements]
 rings = "art"
-sun_size = 20.0          # out of range: its default
+sun_size = 20.0          # an old key, kept
 experimental = true
 wind_amplitude = 3.5
 

@@ -346,8 +346,7 @@ Mode, layer and index cannot tell them apart; place can. A ground shadow
 rises above the footprint's top by no more than it lies left of the
 footprint's right edge (**Inferred**, from the fitted suns,
 [original/art-camera.md](../original/art-camera.md#the-sun)); the flag rises over
-90 pixels, just right of the anchor. `Sprite::aloft`,
-`a_guardhouses_flag_is_aloft_and_its_shadow_not`. Most other hits are a
+90 pixels, just right of the anchor. Nothing in the code needs the rule. Most other hits are a
 rim on a roof (Wizards Tower). A damage stage's layers over
 the building (flames, smoke) also darken with these indices. A chimney's
 smoke drawn as a layer of darkening pixels only (Blacksmith `ABC1` layer 1)
@@ -959,8 +958,8 @@ stage. See [saves.md](saves.md).
 
 `Die-0` and `Die-1` draw the finished tile, so up to 25% of hit points lost
 only fires show; `Die-2` on are wrecked tiles. **Corpus**: Guardhouse 1 and 2,
-Palace 1, Warriors Guild, Wizards Guild 1 and 2 (`damage::UNMARKED`,
-**Measured**).
+Palace 1, Warriors Guild, Wizards Guild 1 and 2
+(**Measured**).
 
 **Binary**: the set is picked on every attribute write unless an action's
 set plays, and as one ends. `sim::damage`.

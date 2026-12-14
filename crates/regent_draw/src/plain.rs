@@ -29,28 +29,7 @@ pub enum Alpha {
     Blend,
 }
 
-/// Whether a ground mesh reads the models' shadows (`lit.wesl`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Shade {
-    /// Nothing casts: no lookup, alpha 1, as the lookup gives then.
-    #[default]
-    Bare,
-    /// Models cast (`sun::Cast::Models`): the lookup, into alpha.
-    Cast,
-}
-
-/// Where a [`Plain`] mesh's vertices are.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Lay {
-    /// As any mesh: its depth its own.
-    #[default]
-    Card,
-    /// The ground: each vertex at its metric point, drawn at its
-    /// translation's depth (`card.wesl`, [`crate::frame`]).
-    Ground,
-}
-
-/// A mesh's colour and picture, its alpha and where its vertices are.
+/// A mesh's colour and picture, and its alpha.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
 #[bind_group_data(Key)]
 pub struct Plain {
@@ -60,8 +39,6 @@ pub struct Plain {
     #[sampler(2)]
     pub picture: Option<Handle<Image>>,
     pub alpha: Alpha,
-    pub lay: Lay,
-    pub shade: Shade,
 }
 
 impl Default for Plain {
@@ -70,8 +47,6 @@ impl Default for Plain {
             colour: LinearRgba::WHITE,
             picture: None,
             alpha: Alpha::Blend,
-            lay: Lay::Card,
-            shade: Shade::Bare,
         }
     }
 }
@@ -93,7 +68,6 @@ impl Plain {
         Plain {
             picture: Some(picture),
             alpha: Alpha::MaskFirst,
-            lay: Lay::Ground,
             ..default()
         }
     }
@@ -103,18 +77,14 @@ impl Plain {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
     pub alpha: Alpha,
-    pub lay: Lay,
     pub pictured: bool,
-    pub shade: Shade,
 }
 
 impl From<&Plain> for Key {
     fn from(plain: &Plain) -> Key {
         Key {
             alpha: plain.alpha,
-            lay: plain.lay,
             pictured: plain.picture.is_some(),
-            shade: plain.shade,
         }
     }
 }
@@ -135,23 +105,6 @@ pub fn define(descriptor: &mut RenderPipelineDescriptor, defs: &[ShaderDefVal]) 
     }
 }
 
-/// The vertex stage's def for a [`Lay::Ground`] mesh (`card.wesl`).
-pub const GROUND: &str = "GROUND";
-
-/// The fragment stage's def for a ground mesh under [`Shade::Cast`].
-pub const CAST: &str = "CAST";
-
-/// The ground's defs: [`GROUND`], and [`CAST`] under [`Shade::Cast`].
-pub fn grounded(shade: Shade) -> Vec<ShaderDefVal> {
-    let cast = (shade == Shade::Cast).then_some(CAST);
-
-    [Some(GROUND), cast]
-        .into_iter()
-        .flatten()
-        .map(Into::into)
-        .collect()
-}
-
 impl Plain {
     /// [`Material::specialize`]'s work, without Bevy's pipeline: the
     /// compile tests call it.
@@ -162,15 +115,11 @@ impl Plain {
             Alpha::Mask | Alpha::MaskFirst => Some("MASK"),
             Alpha::Blend => None,
         };
-        let mut defs: Vec<ShaderDefVal> = [alpha, key.pictured.then_some("PICTURE")]
+        let defs: Vec<ShaderDefVal> = [alpha, key.pictured.then_some("PICTURE")]
             .into_iter()
             .flatten()
             .map(Into::into)
             .collect();
-
-        if key.lay == Lay::Ground {
-            defs.extend(grounded(key.shade));
-        }
 
         define(descriptor, &defs);
     }
@@ -267,26 +216,5 @@ mod tests {
 
         assert_eq!(ground.alpha_mode(), AlphaMode::Opaque);
         assert!(descriptor.vertex.shader_defs.contains(&"MASK".into()));
-    }
-
-    /// The defs a ground pipeline takes for `alpha` and `shade`.
-    fn ground_defs(alpha: Alpha, shade: Shade) -> Vec<ShaderDefVal> {
-        let ground = Plain {
-            alpha,
-            shade,
-            ..Plain::ground(Handle::default())
-        };
-        let mut descriptor = RenderPipelineDescriptor::default();
-
-        Plain::shape(&mut descriptor, Key::from(&ground));
-        descriptor.vertex.shader_defs
-    }
-
-    /// The ground reads the shadow map only while models cast.
-    #[test]
-    fn the_ground_reads_the_shadow_map_only_while_models_cast() {
-        assert!(!ground_defs(Alpha::MaskFirst, Shade::Bare).contains(&CAST.into()));
-        assert!(ground_defs(Alpha::MaskFirst, Shade::Cast).contains(&CAST.into()));
-        assert!(ground_defs(Alpha::MaskFirst, Shade::Cast).contains(&GROUND.into()));
     }
 }

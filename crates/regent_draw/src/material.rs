@@ -35,7 +35,6 @@ use crate::plain::unculled;
 use crate::shadow::Shadows;
 use crate::smooth::{self, Sampling};
 use crate::soft::{self, Ramps};
-use crate::sun::relief;
 use crate::wind::{Gust, Sway};
 use crate::{instance, lie};
 
@@ -57,22 +56,15 @@ pub struct Body {
     pub gust: Gust,
     /// Nearest, or sharp-bilinear on the pixels ([`crate::smooth`]).
     pub sampling: Sampling,
-    /// The casting buildings' slots, every body's the same
-    /// ([`relief::STANDS`]): a model building's bodies read theirs.
-    #[texture(3, sample_type = "float", filterable = false)]
-    pub stands: Handle<Image>,
-    /// The models' reliefs, every body's the same ([`relief::RELIEF`]).
-    #[texture(4, sample_type = "float", filterable = false, dimension = "2d_array")]
-    pub relief: Handle<Image>,
     /// Each instance's row, every body's the same ([`instance::TABLE`]).
-    #[texture(5, sample_type = "u_int")]
+    #[texture(3, sample_type = "u_int")]
     pub table: Handle<Image>,
     /// Whether `indices` is a sheet page or the frame's own texture.
     pub on: On,
 }
 
 impl Default for Body {
-    /// An opaque body, no pictures yet: the shared slots and reliefs.
+    /// An opaque body, no pictures yet.
     fn default() -> Self {
         Body {
             indices: Handle::default(),
@@ -81,8 +73,6 @@ impl Default for Body {
             sway: Sway::Still,
             gust: Gust::STILL,
             sampling: Sampling::Nearest,
-            stands: relief::STANDS,
-            relief: relief::RELIEF,
             table: instance::TABLE,
             on: On::Own,
         }
@@ -283,22 +273,11 @@ pub struct Band {
     pub feet: Handle<Image>,
     /// As its body's: under [`Sampling::Sharp`] snapped with it.
     pub sampling: Sampling,
-    /// Whether its darkening draws: dropped where a model casts the
-    /// shadow instead ([`crate::sun`]); glows draw either way.
-    pub painted: Painted,
     /// Each instance's row, every band's the same ([`instance::TABLE`]).
     #[texture(4, sample_type = "u_int")]
     pub table: Handle<Image>,
     /// Whether `indices` and `feet` are sheet pages or the frame's own.
     pub on: On,
-}
-
-/// Whether a [`Band`]'s darkening draws.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Painted {
-    #[default]
-    Kept,
-    Dropped,
 }
 
 /// What a [`Band`]'s pipeline is specialised on.
@@ -309,7 +288,6 @@ pub struct Key {
     /// As [`Look::sway`].
     pub sway: Sway,
     pub sampling: Sampling,
-    pub painted: Painted,
     pub on: On,
 }
 
@@ -320,7 +298,6 @@ impl From<&Band> for Key {
             ramps: band.ramps,
             sway: swaying(band.sway, &band.gust),
             sampling: band.sampling,
-            painted: band.painted,
             on: band.on,
         }
     }
@@ -376,7 +353,6 @@ impl Band {
             ramps,
             sway,
             sampling,
-            painted,
             on,
         } = key;
 
@@ -401,10 +377,6 @@ impl Band {
             }
 
             fragment.shader_defs.extend(lying());
-
-            if painted == Painted::Dropped {
-                fragment.shader_defs.push("DROPPED".into());
-            }
 
             if on == On::Sheet {
                 fragment.shader_defs.push("SHEET".into());
@@ -557,14 +529,13 @@ impl bevy::app::Plugin for Plugin {
         embedded_asset!(app, "shaders/band.wesl");
         load_shader_library!(app, "shaders/sway.wesl");
         load_shader_library!(app, "shaders/smooth.wesl");
-        load_shader_library!(app, "shaders/lit.wesl");
 
         app.add_plugins((
             MaterialPlugin::<Body>::default(),
             MaterialPlugin::<Band>::default(),
             crate::plain::Plugin,
         ))
-        // No shadow map texels while nothing casts (`stage::IDLE_SHADOW_MAP`).
+        // No light casts (`stage::IDLE_SHADOW_MAP`).
         .insert_resource(DirectionalLightShadowMap {
             size: crate::stage::IDLE_SHADOW_MAP,
         })
@@ -573,7 +544,7 @@ impl bevy::app::Plugin for Plugin {
         })
         .init_resource::<crate::wind::Wind>()
         .init_resource::<crate::wind::Trees>()
-        .add_systems(Startup, (lie::start, relief::start, crate::stage::clusters))
+        .add_systems(Startup, (lie::start, crate::stage::clusters))
         .add_systems(
             PostUpdate,
             // A band coming out is tagged the frame it does.

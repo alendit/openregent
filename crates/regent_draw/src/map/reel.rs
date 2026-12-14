@@ -15,12 +15,11 @@
 //! ```
 //!
 //! Nothing is spawned or hidden to animate. A material made over for an
-//! entity (the fog's darkening, draw effects, a cast model's band) is its
+//! entity (the fog's darkening, draw effects) is its
 //! [`Own`], frame by frame, in place of the frames'.
 
 use std::sync::Arc;
 
-use bevy::asset::Asset;
 use bevy::camera::primitives::Aabb;
 use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
@@ -126,11 +125,10 @@ pub struct Layer {
 pub struct Runs;
 
 /// A layer entity's materials made over, frame by frame, in place of its
-/// frames' own (the fog's darkening, draw effects, a cast model's band).
-/// A body's `None` draws its frame's own; a lift's or a band's draws
-/// nothing.
+/// frames' own (the fog's darkening, draw effects).
+/// A body's `None` draws its frame's own; a lift's draws nothing.
 #[derive(Component, Clone)]
-pub struct Own<M: Asset>(pub Arc<[Option<Handle<M>>]>);
+pub struct Own(pub Arc<[Option<Handle<Body>>]>);
 
 /// A tree layer's lean and bounds, frame by frame ([`crate::wind`]).
 #[derive(Component, Clone)]
@@ -143,9 +141,6 @@ pub enum Skin {
     Plain(Handle<Plain>),
     Band(Handle<Band>),
 }
-
-/// The made-over materials a skin is read through.
-pub type Owned<'a> = (Option<&'a Own<Body>>, Option<&'a Own<Band>>);
 
 impl Layer {
     /// `cels` drawn in `role`, stepping by `beat`, its anchor at `at`.
@@ -205,23 +200,19 @@ impl Layer {
     /// What frame `i` draws in its role, read through `own`; `None` where
     /// it draws nothing.
     #[must_use]
-    pub fn skin(&self, i: u16, (body, band): Owned) -> Option<Skin> {
+    pub fn skin(&self, i: u16, own: Option<&Own>) -> Option<Skin> {
         let at = usize::from(i);
         let cel = self.cels.get(at)?.as_ref()?;
-        let owned = |own: Option<&Own<Body>>| own.map(|o| o.0.get(at).cloned().flatten());
+        let owned = own.map(|o| o.0.get(at).cloned().flatten());
 
         match self.role {
-            Role::Body => match (owned(body).flatten(), &cel.body) {
+            Role::Body => match (owned.flatten(), &cel.body) {
                 (Some(made), _) => Some(Skin::Body(made)),
                 (None, Picture::Indexed(body)) => Some(Skin::Body(body.clone())),
                 (None, Picture::Colour(colour)) => Some(Skin::Plain(colour.clone())),
             },
-            Role::Lift => owned(body)
-                .unwrap_or_else(|| cel.lift.clone())
-                .map(Skin::Body),
-            Role::Band => band
-                .map_or_else(|| cel.band.clone(), |o| o.0.get(at).cloned().flatten())
-                .map(Skin::Band),
+            Role::Lift => owned.unwrap_or_else(|| cel.lift.clone()).map(Skin::Body),
+            Role::Band => cel.band.clone().map(Skin::Band),
         }
     }
 
@@ -232,14 +223,14 @@ impl Layer {
         (0..self.cels.len()).any(|i| {
             let i = u16::try_from(i).unwrap_or(u16::MAX);
 
-            self.skin(i, (None, None)).is_some()
+            self.skin(i, None).is_some()
         })
     }
 
     /// The frame its geometry and material are first taken from: frame
     /// `i` where it draws, else the first that does.
     fn first(&self, i: u16) -> Option<u16> {
-        let draws = |i: &u16| self.skin(*i, (None, None)).is_some();
+        let draws = |i: &u16| self.skin(*i, None).is_some();
 
         Some(i).filter(draws).or_else(|| {
             (0..self.cels.len())
@@ -285,12 +276,12 @@ pub fn wear(entity: &mut EntityCommands, skin: Skin) {
 /// entity, or one given new frames or a new beat.
 pub fn dress(entity: &mut EntityCommands, mut layer: Layer, now: u32, z: f32) {
     let up = layer.due(now);
-    let shows = layer.skin(up, (None, None));
+    let shows = layer.skin(up, None);
     let first = layer.first(up);
     let placed = first.and_then(|i| layer.placed(i, z));
     let skin = shows
         .clone()
-        .or_else(|| first.and_then(|i| layer.skin(i, (None, None))));
+        .or_else(|| first.and_then(|i| layer.skin(i, None)));
     let seen = match shows {
         Some(_) => Visibility::Inherited,
         None => Visibility::Hidden,
@@ -328,7 +319,7 @@ pub struct Stepped {
     pub body: Option<&'static mut MeshMaterial3d<Body>>,
     pub band: Option<&'static mut MeshMaterial3d<Band>>,
     pub plain: Option<&'static MeshMaterial3d<Plain>>,
-    pub own: (Option<&'static Own<Body>>, Option<&'static Own<Band>>),
+    pub own: Option<&'static Own>,
     pub sways: (
         Option<&'static Sways>,
         Option<&'static mut Lean>,
@@ -406,7 +397,7 @@ impl SteppedItem<'_, '_> {
 
     /// The frame up drawn through `own`: after the caller put it on, or
     /// took it off, by command.
-    pub fn repaint(&mut self, own: Owned, commands: &mut Commands) {
+    pub fn repaint(&mut self, own: Option<&Own>, commands: &mut Commands) {
         if let Some(up) = self.layer.up {
             let skin = self.layer.skin(up, own);
             let seen = match skin {
@@ -542,7 +533,6 @@ mod tests {
         Cel {
             body: Picture::Indexed(Handle::default()),
             band,
-            aloft: None,
             lift: None,
             size: Vec2::new(size.0, size.1),
             anchor,
@@ -707,25 +697,22 @@ mod tests {
         assert!(!layer(Role::Lift).draws());
     }
 
-    /// A body's own materials draw in place of its frames'; a band's
-    /// `None` draws nothing.
+    /// A body's own materials draw in place of its frames', where it has one.
     #[test]
     fn an_own_material_draws_in_place_of_the_frames() {
         let mut bodies = Assets::<Body>::default();
         let dark = bodies.add(Body::default());
         let layer = |role| Layer::new(frames(), role, Beat::runs(0, 100), Vec2::ZERO);
         let own = Own(Arc::from([Some(dark.clone()), None, None, None]));
-        let dropped = Own::<Band>(Arc::from([None, None, None, None]));
 
         assert_eq!(
-            layer(Role::Body).skin(0, (Some(&own), None)),
+            layer(Role::Body).skin(0, Some(&own)),
             Some(Skin::Body(dark))
         );
         assert_eq!(
-            layer(Role::Body).skin(1, (Some(&own), None)),
+            layer(Role::Body).skin(1, Some(&own)),
             Some(Skin::Body(Handle::default())),
             "its own frame's"
         );
-        assert_eq!(layer(Role::Band).skin(0, (None, Some(&dropped))), None);
     }
 }

@@ -338,21 +338,6 @@ impl Maps {
         self.projection().at(Vec2::new(0.0, row)).y
     }
 
-    /// The lowest and highest ground's lifts, world units: what
-    /// [`Maps::standing_at`] lifts them by. Reads every vertex.
-    pub fn lifts(&self) -> (f32, f32) {
-        let rise = RELIEF * LIFT * self.projection().pitch;
-
-        self.terrain().map_or((0.0, 0.0), |terrain| {
-            terrain
-                .vertices()
-                .map(|v| v.height * rise)
-                .fold((0.0_f32, 0.0_f32), |(low, high), l| {
-                    (low.min(l), high.max(l))
-                })
-        })
-    }
-
     /// The point the engine's pick gives under world point `world`, in
     /// 32nds: a whole vertex ([`pick::pick`]). `None` off the drawn ground.
     pub fn pick_at(&self, world: Vec2) -> Option<(i32, i32)> {

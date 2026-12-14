@@ -14,7 +14,7 @@ The reimplementation: its crates, front end and departures from the original.
 | [shadows.md](shadows.md) | Shadow drawing modes |
 | [decisions.md](decisions.md) | Structural decisions |
 | [art-service.md](art-service.md) | The art service: how pictures are loaded and kept |
-| [artist-notes.md](artist-notes.md) | Camera and sun for modelling building proxies |
+| [artist-notes.md](artist-notes.md) | The engine's camera and terrain sun, for an artist |
 | [enhancements.md](enhancements.md) | Departures from the original |
 | [testing.md](testing.md) | What guards behaviour: the test game, quest recordings |
 

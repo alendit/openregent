@@ -21,7 +21,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use regent_core::data::imag::Blit;
 use regent_core::data::payload::Palette;
 use regent_core::view::raster::shade;
-use regent_core::view::{Backdrop, Colour, Ink, Shade, Sheet, Sprite as Frame};
+use regent_core::view::{Backdrop, Colour, Sheet, Sprite as Frame};
 
 use crate::soft;
 
@@ -63,24 +63,6 @@ pub fn indices(frame: &Frame) -> Option<(Image, &Palette)> {
     )?;
 
     Some((image, palette))
-}
-
-/// `frame`'s indices without its ground shadow, for a band to draw where a
-/// model casts it: a hole where `keep` says no to a darkening pixel. `None`
-/// if it says yes to none.
-#[must_use]
-pub fn without_shadow(frame: &Frame, keep: impl Fn(usize) -> bool) -> Option<Image> {
-    let (mut image, _) = indices(frame)?;
-    let (kept, cut): (Vec<usize>, Vec<usize>) = (0..frame.covered.len())
-        .filter(|i| matches!(frame.as_drawn(*i), Ink::Shade(Shade::Keep(_))))
-        .partition(|i| keep(*i));
-    let data = image.data.as_mut()?;
-
-    for i in cut {
-        data[i] = shade::TRANSPARENT;
-    }
-
-    (!kept.is_empty()).then_some(image)
 }
 
 /// A palette as a 256 by 1 texture, one texel an index.

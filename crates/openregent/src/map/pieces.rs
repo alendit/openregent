@@ -50,7 +50,7 @@ use regent_draw::lie::Footing;
 use regent_draw::map::Maps;
 use regent_draw::map::cel::{Cel, Drawing, Picture, rungs};
 use regent_draw::map::reel::{Beat, Layer, Own, Reel, Role, Stepped, SteppedItem, dress, wear};
-use regent_draw::material::{self, Band, Body};
+use regent_draw::material::{self, Body};
 
 use crate::game::clock::Snapshot;
 use crate::map::mirror::{DrawingOf, Phase, Pieces, Pin, Was};
@@ -1076,7 +1076,7 @@ fn part(
         Some(was) => {
             commands
                 .entity(was)
-                .remove::<(Apart, Grounded, Hits, Own<Body>, Own<Band>)>();
+                .remove::<(Apart, Grounded, Hits, Own)>();
             was
         }
         None => commands.spawn((Mesh3d(quad.clone()), ChildOf(root))).id(),
@@ -1091,8 +1091,6 @@ pub(crate) type Maker<'a> = &'a mut dyn FnMut(&Handle<Body>) -> Option<Handle<Bo
 /// frames' own again. Its [`Own`] put on or taken off, the frame up drawn
 /// so at once.
 pub(crate) fn make_over(commands: &mut Commands, stepped: &mut SteppedItem, made: Option<Maker>) {
-    let band = stepped.own.1;
-
     match made {
         Some(made) => {
             let role = stepped.layer.role;
@@ -1114,13 +1112,13 @@ pub(crate) fn make_over(commands: &mut Commands, stepped: &mut SteppedItem, made
                 .map(|cel| base(cel).map(|base| made(&base).unwrap_or(base)))
                 .collect());
 
-            stepped.repaint((Some(&own), band), commands);
+            stepped.repaint(Some(&own), commands);
             commands.entity(stepped.entity).insert(own);
         }
         None => {
-            if stepped.own.0.is_some() {
-                stepped.repaint((None, band), commands);
-                commands.entity(stepped.entity).remove::<Own<Body>>();
+            if stepped.own.is_some() {
+                stepped.repaint(None, commands);
+                commands.entity(stepped.entity).remove::<Own>();
             }
         }
     }
@@ -1193,7 +1191,7 @@ pub(crate) fn tinted(
         let marks = (apart.copied(), grounded.copied(), quad.0.clone());
 
         if let Some(Ok((mut lift, ..))) = stratum.lift.map(|lift| parts.get_mut(lift)) {
-            lift.repaint((Some(&own), None), commands);
+            lift.repaint(Some(&own), commands);
             commands.entity(lift.entity).insert(own);
         } else {
             lifted(
@@ -1217,10 +1215,10 @@ fn lifted(
     commands: &mut Commands,
     (root, lift, z): (Entity, Layer, f32),
     (apart, grounded, quad): (Option<Apart>, Option<Grounded>, Handle<Mesh>),
-    (own, now): (Own<Body>, u32),
+    (own, now): (Own, u32),
 ) {
     let up = lift.due(now);
-    let seen = lift.skin(up, (Some(&own), None));
+    let seen = lift.skin(up, Some(&own));
     let mut part = commands.spawn((Mesh3d(quad), ChildOf(root)));
 
     dress(&mut part, lift, now, z);
@@ -1970,7 +1968,6 @@ pub(crate) mod tests {
         Cel {
             body: Picture::Indexed(Handle::default()),
             band: banded.then(Handle::default),
-            aloft: None,
             lift: None,
             size: Vec2::new(4.0, 6.0),
             anchor: Vec2::new(1.0, 2.0),

@@ -145,7 +145,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// The game's keys in `Frame::Input`: pause, mute, speed, full screen,
-/// fog, casting, bars, the map's; the edge's scroll.
+/// fog, bars, the map's; the edge's scroll.
 fn keys() -> ScheduleConfigs<ScheduleSystem> {
     (
         ui::pause_key,
@@ -153,7 +153,6 @@ fn keys() -> ScheduleConfigs<ScheduleSystem> {
         crate::game::speed::speed_key,
         crate::draw::fullscreen::game_key,
         fog::key,
-        crate::map::cast::key,
         hp_bars::reveal_key,
         // No edge in a screenshot: its headless pointer may rest at one.
         (
@@ -204,7 +203,6 @@ fn update(app: &mut App) {
                 fog::scatter,
                 regent_draw::art::world::land,
                 crate::map::pieces::pieces,
-                crate::map::cast::casting,
                 crate::map::pieces::missiles,
                 particles::motes,
             )

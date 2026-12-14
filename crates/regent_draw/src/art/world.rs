@@ -28,7 +28,7 @@ use bevy::asset::AssetId;
 use bevy::prelude::*;
 
 use crate::data::Corpus;
-use crate::map::cel::{self, Cel, Drawing, Owner, Paint, Palettes, Store};
+use crate::map::cel::{Cel, Drawing, Owner, Paint, Palettes, Store};
 use crate::map::sheet::{Jobs, Need, Paged, Sheet, world as world_set};
 use crate::material::{Body, Pass};
 use crate::plain::Plain;
@@ -38,7 +38,6 @@ use regent_core::content::unit::Unit;
 use regent_core::data::fourcc::FourCc;
 use regent_core::data::imag::{SetKind, set_number};
 use regent_core::data::payload::{Palette, Rgb};
-use regent_core::sim::footprint;
 use regent_core::sim::world::draw::Tint;
 use regent_core::view::map::fog;
 use regent_core::view::raster::blend::{self, TINTS};
@@ -236,7 +235,7 @@ impl Sprites {
 
             if asked.is_empty() {
                 waits.remove(&piece);
-                pieces.insert(piece, kept(drawings, piece, corpus, &mut store));
+                pieces.insert(piece, drawings);
             } else {
                 waits.insert(piece, asked);
             }
@@ -504,21 +503,6 @@ fn drawn(
         ),
         _ => Vec::new(),
     }
-}
-
-/// `drawings` of `piece` with what a model's shadow leaves of them
-/// ([`cel::keep_parts`]).
-fn kept(
-    mut drawings: Vec<Drawing>,
-    piece: Piece,
-    corpus: &Corpus,
-    store: &mut Store,
-) -> Vec<Drawing> {
-    let unit = Unit::find(&corpus.catalogue, piece.code).and_then(Result::ok);
-    let stands = unit.and_then(|u| footprint::of_unit(&corpus.catalogue, &u).ok().flatten());
-
-    cel::keep_parts(&mut drawings, (piece.set, stands), corpus, store);
-    drawings
 }
 
 /// What [`cached`] keeps: cels, sheets, palettes.

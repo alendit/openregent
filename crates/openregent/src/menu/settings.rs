@@ -1383,12 +1383,12 @@ mod tests {
     fn the_switch_decides_whether_its_keys_are_live() {
         let mut draft = Draft::new(&Settings::default());
 
-        assert_eq!(live(&draft, key(&draft, "cast")), Able::Disabled);
+        assert_eq!(live(&draft, key(&draft, "wind")), Able::Disabled);
         assert_eq!(live(&draft, key(&draft, "rings")), Able::Enabled);
 
         draft.set(key(&draft, "experimental"), Now::Check(true));
 
-        assert_eq!(live(&draft, key(&draft, "cast")), Able::Enabled);
+        assert_eq!(live(&draft, key(&draft, "wind")), Able::Enabled);
     }
 
     /// Every key the page lists appears once; hidden ones (the debug
@@ -1519,29 +1519,16 @@ mod tests {
         assert_eq!(open[..shut.len()], shut);
         assert_eq!(
             open[shut.len()..],
-            [
-                "key enhancements.cast",
-                "key enhancements.self_shadows",
-                "key enhancements.sun_direction",
-                "key enhancements.sun_elevation",
-                "key enhancements.sun_size",
-                "key enhancements.wind",
-                "key enhancements.wind_amplitude",
-            ]
+            ["key enhancements.wind", "key enhancements.wind_amplitude",]
         );
     }
 
     /// Each key, its hint and its choices.
-    const HINTS: [(&str, &str, &str); 36] = [
+    const HINTS: [(&str, &str, &str); 31] = [
         (
             "game.autosave",
             "Default: Every 5 days",
             "Off,Every day,Every 5 days,Every 10 days",
-        ),
-        (
-            "enhancements.cast",
-            "Default: Painted",
-            "Painted,From models",
         ),
         ("enhancements.debug_keys", "Default: Off", ""),
         ("audio.effects", "Default: 1 (0 to 1)", ""),
@@ -1579,7 +1566,6 @@ mod tests {
             "Default: Modern",
             "Original art,Drawn,Modern",
         ),
-        ("enhancements.self_shadows", "Default: Off", ""),
         ("enhancements.shadows", "Default: Soft", "Stacked,Soft"),
         ("enhancements.side_ring", "Default: On", ""),
         ("enhancements.smooth_arrows", "Default: On", ""),
@@ -1591,13 +1577,6 @@ mod tests {
             "Default: On",
             "",
         ),
-        (
-            "enhancements.sun_direction",
-            "Default: 29 (-180 to 180)",
-            "",
-        ),
-        ("enhancements.sun_elevation", "Default: 50 (10 to 89)", ""),
-        ("enhancements.sun_size", "Default: 3 (0 to 8)", ""),
         (
             "ui.names",
             "Default: All units",

@@ -43,6 +43,7 @@ pub mod sheet;
 mod source;
 pub mod things;
 
+pub use floor::Floor;
 pub use source::{Item, MapSource};
 
 use depth::Depth;

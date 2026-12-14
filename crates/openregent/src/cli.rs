@@ -227,26 +227,6 @@ pub(crate) struct Mode {
     /// With --screenshot: `[enhancements] shadows` for the capture
     #[arg(long, value_enum, requires = "screenshot")]
     pub(crate) shadows: Option<config::Shadows>,
-    /// With --screenshot: `[enhancements] cast` for the capture
-    #[arg(long, value_enum, requires = "screenshot")]
-    pub(crate) cast: Option<config::Cast>,
-    /// With --screenshot: `[enhancements] sun_direction` for the capture
-    #[arg(
-        long,
-        value_name = "DEG",
-        requires = "screenshot",
-        allow_negative_numbers = true
-    )]
-    pub(crate) sun_direction: Option<f32>,
-    /// With --screenshot: `[enhancements] sun_elevation` for the capture
-    #[arg(long, value_name = "DEG", requires = "screenshot")]
-    pub(crate) sun_elevation: Option<f32>,
-    /// With --screenshot: `[enhancements] sun_size` for the capture
-    #[arg(long, value_name = "DEG", requires = "screenshot")]
-    pub(crate) sun_size: Option<f32>,
-    /// With --screenshot: `[enhancements] self_shadows` for the capture
-    #[arg(long, value_name = "BOOL", requires = "screenshot")]
-    pub(crate) self_shadows: Option<bool>,
     /// With --screenshot: `[enhancements] rings` for the capture
     #[arg(long, value_enum, requires = "screenshot")]
     pub(crate) rings: Option<config::Rings>,

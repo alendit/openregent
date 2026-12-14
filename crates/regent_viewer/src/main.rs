@@ -203,7 +203,7 @@ fn cameras(mut commands: Commands, mut egui_settings: ResMut<EguiGlobalSettings>
     // MSAA off: the shadow pass stores a ramp index in alpha, which
     // multisampling would average. Off on both cameras: they share a colour
     // target, and mismatched sample counts fail validation.
-    // The world's is 3D (`regent_draw::frame`).
+    // The world's is 3D (`stage::eye`).
     commands.spawn((stage::eye(), stage::WorldCamera, shadow::Resolve));
 
     commands.spawn((

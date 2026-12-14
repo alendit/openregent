@@ -26,15 +26,16 @@
 
 use std::collections::HashMap;
 
-use bevy::camera::visibility::{RenderLayers, VisibilitySystems};
+use bevy::camera::visibility::VisibilitySystems;
 use bevy::prelude::*;
 use regent_core::view::pack::Rect as PageRect;
 use regent_core::view::raster::shade::{CONTROL_FIRST, TRANSPARENT};
 use regent_draw::instance::Framed;
-use regent_draw::map::redraw::{GroundSheet, INSET_LAYER};
+use regent_draw::map::Floor;
+use regent_draw::map::redraw::{GroundSheet, InsetSheet};
 use regent_draw::map::things::Thing;
 use regent_draw::material::{Band, Body, On, Pass};
-use regent_draw::plain::{Lay, Plain};
+use regent_draw::plain::Plain;
 use regent_draw::present::texel;
 use regent_draw::ring::Ellipse;
 use regent_draw::stage::View;
@@ -131,7 +132,7 @@ pub fn install(app: &mut App) {
 #[allow(clippy::type_complexity, reason = "a query names what it reads")]
 fn hide(
     hidden: Res<Hidden>,
-    (bodies, plains): (Res<Assets<Body>>, Res<Assets<Plain>>),
+    bodies: Res<Assets<Body>>,
     mut meshes: Query<
         (
             &mut Visibility,
@@ -144,7 +145,7 @@ fn hide(
                 Has<MeshMaterial3d<Veil>>,
                 Has<MeshMaterial3d<Ellipse>>,
             ),
-            (Has<GroundSheet>, Has<Thing>, Option<&RenderLayers>),
+            (Has<GroundSheet>, Has<Floor>, Has<InsetSheet>, Has<Thing>),
         ),
         With<Mesh3d>,
     >,
@@ -153,18 +154,18 @@ fn hide(
         return;
     }
 
-    for (mut visibility, (body, plain), (band, veil, ring), (sheet, thing, layers)) in &mut meshes {
+    for (mut visibility, (body, plain), (band, veil, ring), (sheet, floor, inset, thing)) in
+        &mut meshes
+    {
         let pass = body.and_then(|m| bodies.get(&m.0)).map(|b| b.pass);
-        let ground = plain
-            .and_then(|m| plains.get(&m.0))
-            .is_some_and(|p| p.lay == Lay::Ground);
-        let inset = layers.is_some_and(|l| l.intersects(&RenderLayers::layer(INSET_LAYER)));
 
         // Sharp-sprite's patches are a `smooth::Sheet`, not a Plain.
         let class = if sheet {
             Some(Class::Ground)
-        } else if ground {
-            Some(if inset { Class::Inset } else { Class::Floor })
+        } else if floor {
+            Some(Class::Floor)
+        } else if inset {
+            Some(Class::Inset)
         } else if let Some(pass) = pass {
             Some(match pass {
                 Pass::Glass => Class::Glass,

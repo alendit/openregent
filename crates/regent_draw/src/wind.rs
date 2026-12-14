@@ -513,7 +513,6 @@ mod tests {
         Cel {
             body: Picture::Colour(Handle::default()),
             band: None,
-            aloft: None,
             lift: None,
             size,
             anchor: Vec2::new(0.0, foot_row - size.y / 2.0),

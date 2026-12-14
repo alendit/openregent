@@ -1,8 +1,7 @@
 # The art's camera and sun
 
 How the sprites were rendered, as far as their outlines and painted shadows
-tell. Used by shadow proxies, the simple 3D models `regent_draw::sun` casts
-shadows from ([openregent/enhancements.md](../openregent/enhancements.md)).
+tell. openregent uses none of it.
 Evidence markers: [README.md](../README.md#evidence).
 
 ## Terms
@@ -38,20 +37,13 @@ This differs from the engine's ground: `settings::ISO_CAMERA_ANGLE` gives
 sin 55° = 0.819 for ground depth and cos 55° for height. The two need not
 agree: a building's footprint is its base polygon with y divided by
 sin 55° (`sim::placement::unproject`), so the board takes the art's ground
-as drawn. A model turned by the art's camera (`regent_draw::frame::ART`)
-casts on flat ground where the art's camera would (`regent_draw::sun`). The
-same turn puts each of its sprite's pixels on the model, where another
-model's shadow falls on it (`regent_draw::sun::relief`).
+as drawn.
 
 ## The sun
 
 **Inferred**: sun fits matching each sprite's darkening pixels (247–250, see
 [formats/art.md](../formats/art.md#where-a-shadow-falls)). A sprite paints only
-the shadow on open ground, never the part behind the body. Where a model
-casts, only that ground shadow is dropped: a part's darkening, such as the
-Guardhouse's flag, stays (`Sprite::aloft`,
-[formats/art.md](../formats/art.md#where-a-shadow-falls), `Cel::aloft`), and a
-damage stage's flames and smoke too.
+the shadow on open ground, never the part behind the body.
 
 Three fitting models, with what they are worth:
 
@@ -110,11 +102,11 @@ Median of the reliable ones: φ 38, el 53.
   walls in a straight line. Off-axis (φ ≈ 29°), each wall casts a wedge, as
   the art does.
 
-### A default
+### One sun for all
 
 **Game** (by eye on the `ABV1` renders): φ 29°, el ≈ 50° looks right for
 buildings. One sun for every shadow puts characters about 15° off their
-painted direction; tune it in game before settling a default.
+painted direction.
 
 ## Open
 

@@ -172,8 +172,7 @@ fn things(
                 px => sorted_at(&rows, thing.cell.y, px, step),
             };
 
-            // Where it stands: its soft shadow lies from there, and the
-            // models' shadows find it there (`crate::sun`).
+            // Where it stands: its soft shadow lies from there.
             let footing = Footing {
                 row: thing.cell.y,
                 ground: ground.y,

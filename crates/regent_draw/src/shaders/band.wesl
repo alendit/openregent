@@ -168,13 +168,6 @@ fn fragment(in: Out) -> Drawn {
         discard;
     }
 
-    // A model casts this shadow (`regent_draw::sun`); a glow still draws.
-@if(DROPPED) {
-    if darkens(index) {
-        discard;
-    }
-}
-
     // A var: a value array takes no runtime index.
     var factors = FACTORS;
     let factor = f32(factors[index - 247u]) / 1000.0;

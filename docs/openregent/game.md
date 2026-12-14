@@ -1074,16 +1074,14 @@ held frame never steps). Where the frame up changes, `reel::step` writes
 the quad's transform (each frame's size and anchor), its rectangle (one
 row), its visibility (hidden on a frame with nothing in its role) and
 its material where it differs. A material made over for one entity (the
-fog's darkening, draw effects, a cast model's band) is its `reel::Own`,
+fog's darkening, draw effects) is its `reel::Own`,
 frame by frame. A piece, missile or effect whose key changes keeps its
 entities, given the new frames (`pieces::lay`); only a layer, band or
 lift the new key has more or fewer of is spawned or despawned
 (`a_turn_spawns_nothing`). A tinted piece is drawn anew.
 
-On their own texture still, a material each (`material::On::Own`): the
-one direct-colour frame (a `Plain`, not indexed), and a model-cast copy
-of a band (`Aloft`: its indices less the pixels a model casts, made per
-piece). The page's indices stay on the CPU, once a page, for
+On its own texture still: the one direct-colour frame (a `Plain`, not
+indexed). The page's indices stay on the CPU, once a page, for
 `perf::hide`'s counts.
 
 Two tests hold the boundary: no other file makes a sprite's materials or

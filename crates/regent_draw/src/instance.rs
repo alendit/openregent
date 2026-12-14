@@ -3,9 +3,8 @@
 //! instances batch by material.
 //!
 //! ```text
-//!  entity: Framed (its frame's texels in its texture), Tag (a body's
-//!          footing or slot, a band's ground row; `sun`, `lie`) and a
-//!          tree's Lean (`wind`)
+//!  entity: Framed (its frame's texels in its texture), Tag (a band's
+//!          ground row; `lie`) and a tree's Lean (`wind`)
 //!     ──write (Last): a Row the first time, rewritten when either changes──>
 //!  Rows, on the CPU ──the texture rows touched this frame──> extract
 //!     ──upload (render world): written into the texture in place──> TABLE
@@ -71,8 +70,7 @@ const HALF: u32 = 16;
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Framed(pub Rect);
 
-/// What the shaders read beside the frame: a body's footing or slot
-/// (`sun::stand`, `relief::model_tag`), a band's ground row
+/// What the shaders read beside the frame: a band's ground row
 /// (`lie::encode`); 0 none.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tag(pub u32);

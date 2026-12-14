@@ -28,7 +28,7 @@ use crate::plain::Plain;
 use crate::smooth::{self, Sampling};
 use crate::stage::View;
 use crate::terrain::{CELL, Drawn, TileArt};
-use crate::{frame, material, texture, wind};
+use crate::{material, texture, wind};
 
 /// The composed ground: its patches (`patch`).
 #[derive(Component)]
@@ -408,10 +408,10 @@ pub(super) fn relief(
             let at = projection.at(Vec2::new(cx as f32, cy as f32));
 
             // +y is up, so positive lifts high ground (the reading). Negative allowed
-            // as a control. z: the metric point's depth (`crate::frame`).
+            // as a control.
             let y = at.y + rise * height;
 
-            positions.push([at.x, y, frame::ground_z(y, rise * height)]);
+            positions.push([at.x, y, 0.0]);
             uvs.push([dx as f32 / span.x as f32, dy as f32 / span.y as f32]);
         }
     }
@@ -442,9 +442,8 @@ pub(super) fn relief(
     mesh
 }
 
-/// A ground mesh's bounds for Bevy's culling: its screen footprint at its
-/// rung, as 2D culled it. Its vertices' metric depths lie far off the
-/// camera's depth range; it draws at its rung (`card.wesl`).
+/// A ground mesh's bounds for Bevy's culling: its screen footprint, read
+/// before its vertices leave for the GPU.
 pub(crate) fn grounded(mesh: &bevy::render::mesh::Mesh) -> (Aabb, NoAutoAabb) {
     use bevy::render::mesh::{Mesh, VertexAttributeValues};
 

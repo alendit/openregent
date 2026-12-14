@@ -308,9 +308,6 @@ each frame:
   culled for itself: a view shades the vertices of the pieces it meets,
   not the map's 263,169, which each view (the tracking window's too)
   shaded whatever it showed.
-- The ground reads the models' shadow map only while they cast
-  (`plain::Shade`, `sun::receive`): compiled out otherwise, the same
-  pixels.
 - egui's texture is kept between frames (`regent_draw::kept`): only the
   16-pixel tiles whose triangles, or the pictures they show, changed are
   cleared and drawn again, egui's paint cut to them; all of it after a

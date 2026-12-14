@@ -29,7 +29,6 @@ use crate::content::imagery;
 use crate::data::catalogue::Catalogue;
 use crate::data::fourcc::FourCc;
 use crate::data::imag::Blit;
-use crate::sim::footprint::ArtRect;
 
 /// Where a tile's colours came from, for grouping sprites by palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -252,38 +251,6 @@ impl Sprite {
             }
             _ => self.ink(i, Blit::Interface),
         }
-    }
-
-    /// Whether darkening pixel `i` is a part's (a flag), not a ground
-    /// shadow, in a building standing on `stands`, the tile moved `shift`
-    /// from the anchor (y down). A tile holds both in one draw mode; where
-    /// it lies tells them apart.
-    ///
-    /// A shadow on the ground lies left of what casts it and climbs the
-    /// screen slowly: it can rise above the footprint's top by no more
-    /// than it lies left of the footprint's right edge. **Inferred**, from
-    /// the suns the art fits (`docs/original/art-camera.md`) and held by
-    /// `a_guardhouses_flag_is_aloft_and_its_shadow_not`.
-    ///
-    /// ```text
-    ///           flag ~~    rise > run: aloft
-    ///                |
-    ///  ~~~~~~~~ [ body ]
-    ///    ~~~~~~ [      ]   rise <= run: on the ground
-    /// ```
-    ///
-    /// # Panics
-    ///
-    /// Never in practice: a tile is at most `u16::MAX` squared pixels.
-    #[must_use]
-    pub fn aloft(&self, i: usize, stands: ArtRect, (dx, dy): (i32, i32)) -> bool {
-        let at = i32::try_from(i).expect("a tile's pixels");
-        let width = i32::from(self.width);
-        let x = at % width - i32::from(self.anchor.0) + dx;
-        let y = at / width - i32::from(self.anchor.1) + dy;
-        let [_, top, right, _] = stands.map(i32::from);
-
-        top - y > right - x
     }
 
     /// Straight RGBA8, transparent where the tile draws nothing.

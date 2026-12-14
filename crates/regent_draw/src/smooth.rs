@@ -30,7 +30,7 @@ use bevy::render::render_resource::{
 use bevy::shader::ShaderRef;
 
 use crate::material::{Band, Body};
-use crate::plain::{self, Shade};
+use crate::plain;
 use crate::present::ViewUpscale;
 
 /// How the art's texels are read.
@@ -109,21 +109,12 @@ pub fn moved(corner: Vec2, pixel: impl Fn(Vec2) -> Vec2, factor: f32) -> Vec2 {
 
 /// The composed ground, read sharp-bilinear: the [`Sampling::Sharp`]
 /// stand-in for a patch's [`plain::Plain`]. One linear tap at a warped
-/// uv, as `sharp.wesl`. Its vertices at their metric points, as the
-/// ground's ([`plain::Lay::Ground`]).
+/// uv, as `sharp.wesl`.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
-#[bind_group_data(Shade)]
 pub struct Sheet {
     #[texture(0)]
     #[sampler(1)]
     pub picture: Handle<Image>,
-    pub shade: Shade,
-}
-
-impl From<&Sheet> for Shade {
-    fn from(sheet: &Sheet) -> Shade {
-        sheet.shade
-    }
 }
 
 impl Material for Sheet {
@@ -155,9 +146,9 @@ impl Material for Sheet {
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _layout: &MeshVertexBufferLayoutRef,
-        key: MaterialPipelineKey<Self>,
+        _key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        Sheet::shape(descriptor, key.bind_group_data);
+        Sheet::shape(descriptor);
 
         Ok(())
     }
@@ -166,9 +157,8 @@ impl Material for Sheet {
 impl Sheet {
     /// [`Material::specialize`]'s work, without Bevy's pipeline: the
     /// compile tests call it.
-    pub fn shape(descriptor: &mut RenderPipelineDescriptor, shade: Shade) {
+    pub const fn shape(descriptor: &mut RenderPipelineDescriptor) {
         plain::unculled(descriptor);
-        plain::define(descriptor, &plain::grounded(shade));
     }
 }
 

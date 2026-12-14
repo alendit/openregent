@@ -6,9 +6,7 @@
 //!  left   as drawn over grass, shadows by the tile's draw mode
 //!  right  white hole, grey colour, blue dark colour (brightest channel
 //!         under DARK), red a darkening index (the deeper, the redder),
-//!         yellow a brightening index, green 247-254 drawn as colours,
-//!         magenta a darkening index aloft (`Sprite::aloft`): a part's,
-//!         kept where a model casts the ground shadow
+//!         yellow a brightening index, green 247-254 drawn as colours
 //! ```
 
 use std::fs::File;
@@ -19,7 +17,6 @@ use regent_core::content::imagery::{Animation, FrameSource};
 use regent_core::content::unit::Unit;
 use regent_core::data::imag::SetKind;
 use regent_core::data::payload::Rgb;
-use regent_core::sim::footprint::{self, ArtRect};
 use regent_core::view::raster::shade::{CONTROL_FIRST, TRANSPARENT};
 use regent_core::view::{Colour, Ink, Shade, Sprite};
 
@@ -49,12 +46,7 @@ enum Class {
     Brighten,
     /// 247 to 254 in a tile whose mode draws them as colours.
     Painted,
-    /// Darkening, but a part's: [`Sprite::aloft`].
-    Aloft,
 }
-
-/// Where a layer stands, for [`Sprite::aloft`]: footprint, and its pose.
-type Reach = (Option<ArtRect>, (i32, i32));
 
 /// Write `record`'s `set` tiles to `out`, and a count per tile.
 pub fn cmd_shadows(record: &str, set: &str, out: &Path, paths: &[String]) -> Result<bool, String> {
@@ -73,18 +65,10 @@ pub fn cmd_shadows(record: &str, set: &str, out: &Path, paths: &[String]) -> Res
 
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     println!(
-        "  layer tile  mode      size     hole colour dark darken bright painted aloft  by index 247..254"
+        "  layer tile  mode      size     hole colour dark darken bright painted  by index 247..254"
     );
 
-    let stands = footprint::of_unit(&catalogue, &unit).map_err(|e| e.to_string())?;
-
     for layer in unit.layers(kind) {
-        let pose = layer
-            .poses
-            .first()
-            .map_or((0, 0), |p| (i32::from(p.x), i32::from(p.y)));
-        let reach = (stands, pose);
-
         for (archive, index) in tiles(layer) {
             let Some(Ok(sprite)) = Sprite::at(&catalogue, archive, index) else {
                 println!("  tile {index}: does not decode");
@@ -96,8 +80,8 @@ pub fn cmd_shadows(record: &str, set: &str, out: &Path, paths: &[String]) -> Res
                 layer.variant
             );
 
-            report(layer.variant, index, &sprite, reach);
-            write(&out.join(name), &sprite, reach)?;
+            report(layer.variant, index, &sprite);
+            write(&out.join(name), &sprite)?;
         }
     }
 
@@ -125,14 +109,11 @@ fn index_at(sprite: &Sprite, i: usize) -> Option<u8> {
     }
 }
 
-fn classify(sprite: &Sprite, i: usize, (stands, pose): Reach) -> Class {
+fn classify(sprite: &Sprite, i: usize) -> Class {
     let control = index_at(sprite, i).is_some_and(|x| (CONTROL_FIRST..TRANSPARENT).contains(&x));
 
     match sprite.as_drawn(i) {
         Ink::Hole => Class::Hole,
-        Ink::Shade(Shade::Keep(_)) if stands.is_some_and(|s| sprite.aloft(i, s, pose)) => {
-            Class::Aloft
-        }
         Ink::Shade(Shade::Keep(_)) => Class::Darken,
         Ink::Shade(Shade::Raise(_)) => Class::Brighten,
         Ink::Colour(_) if control && sprite.covered[i] => Class::Painted,
@@ -141,30 +122,30 @@ fn classify(sprite: &Sprite, i: usize, (stands, pose): Reach) -> Class {
     }
 }
 
-fn report(layer: u8, tile: usize, sprite: &Sprite, reach: Reach) {
+fn report(layer: u8, tile: usize, sprite: &Sprite) {
     let n = sprite.covered.len();
-    let mut counts = [0usize; 7];
+    let mut counts = [0usize; 6];
     let mut by_index = [0usize; (TRANSPARENT - CONTROL_FIRST) as usize];
 
     for i in 0..n {
-        counts[classify(sprite, i, reach) as usize] += 1;
+        counts[classify(sprite, i) as usize] += 1;
 
         if let Some(x) = index_at(sprite, i).filter(|x| (CONTROL_FIRST..TRANSPARENT).contains(x)) {
             by_index[usize::from(x - CONTROL_FIRST)] += 1;
         }
     }
 
-    let [hole, colour, dark, darken, bright, painted, aloft] = counts;
+    let [hole, colour, dark, darken, bright, painted] = counts;
     let size = format!("{}x{}", sprite.width, sprite.height);
 
     println!(
-        "  {layer:>5} {tile:>5}  {:<9} {size:<8} {hole:>6} {colour:>6} {dark:>4} {darken:>6} {bright:>6} {painted:>7} {aloft:>5}  {by_index:?}",
+        "  {layer:>5} {tile:>5}  {:<9} {size:<8} {hole:>6} {colour:>6} {dark:>4} {darken:>6} {bright:>6} {painted:>7}  {by_index:?}",
         format!("{:?}", sprite.mode)
     );
 }
 
 /// One output pixel of each panel.
-fn pixels(sprite: &Sprite, i: usize, reach: Reach) -> ([u8; 3], [u8; 3]) {
+fn pixels(sprite: &Sprite, i: usize) -> ([u8; 3], [u8; 3]) {
     let grey = |c: Rgb| {
         let y = (u32::from(c.r) * 3 + u32::from(c.g) * 6 + u32::from(c.b)) / 10;
         let y = u8::try_from(y).unwrap_or(u8::MAX);
@@ -180,12 +161,11 @@ fn pixels(sprite: &Sprite, i: usize, reach: Reach) -> ([u8; 3], [u8; 3]) {
         Shade::Keep(p) => u8::try_from(p.saturating_sub(50) * 4).unwrap_or(u8::MAX),
         Shade::Raise(_) => 0,
     };
-    let class = match (classify(sprite, i, reach), sprite.as_drawn(i)) {
+    let class = match (classify(sprite, i), sprite.as_drawn(i)) {
         (Class::Hole, _) => [255, 255, 255],
         (Class::Darken, Ink::Shade(s)) => [255, pale(s), pale(s)],
         (Class::Brighten, _) => [255, 230, 0],
         (Class::Painted, _) => [0, 200, 0],
-        (Class::Aloft, _) => [255, 0, 255],
         (Class::Dark, _) => [0, 60, 255],
         (_, Ink::Colour(c)) => grey(c),
         _ => [255, 255, 255],
@@ -194,14 +174,14 @@ fn pixels(sprite: &Sprite, i: usize, reach: Reach) -> ([u8; 3], [u8; 3]) {
     ([drawn.r, drawn.g, drawn.b], class)
 }
 
-fn write(path: &Path, sprite: &Sprite, reach: Reach) -> Result<(), String> {
+fn write(path: &Path, sprite: &Sprite) -> Result<(), String> {
     let (w, h) = (usize::from(sprite.width), usize::from(sprite.height));
     let width = w * 2 * SCALE;
     let mut rgb = vec![0u8; width * h * SCALE * 3];
 
     for y in 0..h {
         for x in 0..w {
-            let (left, right) = pixels(sprite, y * w + x, reach);
+            let (left, right) = pixels(sprite, y * w + x);
 
             for (dy, dx) in (0..SCALE).flat_map(|a| (0..SCALE).map(move |b| (a, b))) {
                 let row = (y * SCALE + dy) * width;

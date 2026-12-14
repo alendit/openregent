@@ -50,14 +50,6 @@ pub const SHADERS: &[(&str, &str)] = &[
         include_str!("shaders/easu.wesl"),
     ),
     (
-        "embedded://regent_draw/shaders/lit.wesl",
-        include_str!("shaders/lit.wesl"),
-    ),
-    (
-        "embedded://regent_draw/sun/bare.wesl",
-        include_str!("sun/bare.wesl"),
-    ),
-    (
         "embedded://regent_draw/shaders/plain.wesl",
         include_str!("shaders/plain.wesl"),
     ),
@@ -471,14 +463,13 @@ mod tests {
     use bevy::pbr::Material;
 
     use super::*;
-    use crate::material::{Band, Body, Key, Look, On, Painted, Pass};
-    use crate::plain::{Alpha, Key as PlainKey, Lay, Plain, Shade};
+    use crate::material::{Band, Body, Key, Look, On, Pass};
+    use crate::plain::{Alpha, Key as PlainKey, Plain};
     use crate::present::{EasuPass, RcasPass, Sharp};
     use crate::ring::{Ellipse, Ink};
     use crate::shadow::Shadows;
     use crate::smooth::{Sampling, Sheet};
     use crate::soft::Ramps;
-    use crate::sun::bare::Bare;
     use crate::veil::Veil;
     use crate::wind::{Gust, Sway};
 
@@ -487,10 +478,8 @@ mod tests {
     const SAMPLINGS: [Sampling; 2] = [Sampling::Nearest, Sampling::Sharp];
     const SHADOWS: [Shadows; 2] = [Shadows::Blend, Shadows::Soft];
     const RAMPS: [Ramps; 2] = [Ramps::Band, Ramps::Shadow];
-    const PAINTED: [Painted; 2] = [Painted::Kept, Painted::Dropped];
     const ONS: [On; 2] = [On::Own, On::Sheet];
     const INKS: [Ink; 4] = [Ink::Glow, Ink::Lift, Ink::Colour, Ink::Line];
-    const SHADES: [Shade; 2] = [Shade::Bare, Shade::Cast];
 
     /// A sprite's quad: `Rectangle`'s positions, normals and uvs.
     fn quad() -> Mesh {
@@ -506,19 +495,6 @@ mod tests {
 
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; 3]);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0f32; 2]; 3]);
-
-        mesh
-    }
-
-    /// A model's: positions and flat normals (`sun::shape`).
-    fn model() -> Mesh {
-        let mut mesh = Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::RENDER_WORLD,
-        );
-
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; 3]);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 0.0, 1.0]; 3]);
 
         mesh
     }
@@ -577,8 +553,7 @@ mod tests {
         out
     }
 
-    /// Every band's pipeline: each shadow mode, ramps, sway, sampling
-    /// and painted.
+    /// Every band's pipeline: each shadow mode, ramps, sway and sampling.
     fn bands() -> Vec<RenderPipelineDescriptor> {
         let mut out = Vec::new();
 
@@ -586,7 +561,7 @@ mod tests {
             for ramps in RAMPS {
                 for sway in SWAYS {
                     for sampling in SAMPLINGS {
-                        for (painted, on) in PAINTED.into_iter().flat_map(|p| ONS.map(|o| (p, o))) {
+                        for on in ONS {
                             let band = Band {
                                 indices: Handle::default(),
                                 rows: Handle::default(),
@@ -596,7 +571,6 @@ mod tests {
                                 gust: gust(sway),
                                 feet: Handle::default(),
                                 sampling,
-                                painted,
                                 table: Handle::default(),
                                 on,
                             };
@@ -613,30 +587,18 @@ mod tests {
         out
     }
 
-    /// Every plain mesh's pipeline: each alpha and lay, with a picture or
+    /// Every plain mesh's pipeline: each alpha, with a picture or
     /// none, on the meshes that take it: the ground's, a quad, the reach's
     /// coloured one.
     fn plains() -> Vec<RenderPipelineDescriptor> {
         let mut out = Vec::new();
 
         for alpha in [Alpha::Mask, Alpha::MaskFirst, Alpha::Blend] {
-            for (mesh, lay) in [
-                (patch(), Lay::Ground),
-                (quad(), Lay::Card),
-                (chunk(), Lay::Card),
-            ] {
-                for (pictured, shade) in [false, true].map(|p| SHADES.map(|s| (p, s))).concat() {
+            for mesh in [patch(), quad(), chunk()] {
+                for pictured in [false, true] {
                     let mut descriptor = world(&mesh, Cutout::of(alpha == Alpha::Mask));
 
-                    Plain::shape(
-                        &mut descriptor,
-                        PlainKey {
-                            alpha,
-                            lay,
-                            pictured,
-                            shade,
-                        },
-                    );
+                    Plain::shape(&mut descriptor, PlainKey { alpha, pictured });
                     out.push(descriptor);
                 }
             }
@@ -705,29 +667,21 @@ mod tests {
 
         Veil::shape(&mut veil);
 
-        for shade in SHADES {
-            let mut sheet = world(&patch(), Cutout::Keep);
+        let mut sheet = world(&patch(), Cutout::Keep);
 
-            Sheet::shape(&mut sheet, shade);
-            check(
-                &mut library,
-                sheet,
-                <Sheet as Material>::vertex_shader(),
-                <Sheet as Material>::fragment_shader(),
-            );
-        }
+        Sheet::shape(&mut sheet);
+        check(
+            &mut library,
+            sheet,
+            <Sheet as Material>::vertex_shader(),
+            <Sheet as Material>::fragment_shader(),
+        );
 
         check(
             &mut library,
             veil,
             <Veil as Material>::vertex_shader(),
             <Veil as Material>::fragment_shader(),
-        );
-        check(
-            &mut library,
-            world(&model(), Cutout::Keep),
-            <Bare as Material>::vertex_shader(),
-            <Bare as Material>::fragment_shader(),
         );
 
         // The upscale quads: 2D, drawn by the shown and EASU cameras.
@@ -776,7 +730,7 @@ mod tests {
             }
         }
 
-        assert_eq!(checked, 140, "pipeline variants");
+        assert_eq!(checked, 88, "pipeline variants");
         assert!(failures.is_empty(), "{failures:#?}");
     }
 

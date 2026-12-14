@@ -12,9 +12,6 @@ description = "Draws Majesty's ground, sprites and interface pictures with Bevy"
 [dependencies]
 bevy = { workspace = true }
 bevy_egui = { workspace = true }
-# The shadow proxies' models (`sun::model`): glTF, read whole at start;
-# no image or URI loading.
-gltf = { version = "1.4", default-features = false, features = ["utils"] }
 # egui's pixels as bytes (`art::disk`); already under bevy_egui.
 bytemuck = "1.25"
 # openregent's command line reads the settings' values (`art::Upscale`, ...);

@@ -1,18 +1,9 @@
 # Notes for an artist modelling buildings
 
-Model a shadow proxy in a template from `tools/proxy` (`template.sh CODE`;
-its README tells the rest). The template sets the units, camera and sun:
-
-| | |
-|---|---|
-| Units | 1 art pixel; origin the sprite's anchor on the ground; Z up |
-| Camera | Orthographic, yawed 45°, tilted 35° (**Inferred**) |
-| Sun | φ 29°, elevation 50° (**Game**, by eye) |
-
-Evidence: [original/art-camera.md](../original/art-camera.md). The art was not
-drawn through the engine's camera or under its terrain sun. The rest of this
-page is the engine's terms; do not model to them. All values are read from the
-game; derived ones say so.
+What the engine draws with, in its own terms. The art was drawn through
+another camera and under another sun:
+[original/art-camera.md](../original/art-camera.md). All values are read from
+the game; derived ones say so.
 
 Constants: [`data::settings`](../../crates/regent_core/src/data/settings/mod.rs). Workings:
 [formats/saves.md](../formats/saves.md). Art: [formats/art.md](../formats/art.md).
@@ -113,7 +104,7 @@ The stored vector gives 38°, so 37 px per cell of height.
   view, a spire and a distant tall wall project alike.
 - **A baked shadow.** Indices 247–250 (the darkening half of the control band;
   251–254 lighten) hold the building's own mass projected along the sun. A
-  second view from a known angle, and the best check of a proxy mesh's shape.
+  second view from a known angle.
 
 Buildings flatten the ground under them, so model the base flat.
 

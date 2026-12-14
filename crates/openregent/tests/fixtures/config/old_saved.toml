@@ -27,7 +27,7 @@ autosave = "off"
 
 [enhancements]
 rings = "art"
-sun_size = 20.0          # out of range: its default
+sun_size = 20.0          # an old key, kept
 experimental = true
 wind_amplitude = 3.5
 speed_keys = true
@@ -44,10 +44,6 @@ rage_on_spell_bar = true
 side_ring = true
 smooth_arrows = true
 wind = false
-cast = "painted"
-sun_direction = 29.0
-sun_elevation = 50.0
-self_shadows = false
 
 [theirs]
 x = [1, 2]

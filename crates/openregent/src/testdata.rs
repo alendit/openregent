@@ -11,13 +11,8 @@ use std::sync::OnceLock;
 
 use regent_core::content::mods;
 use regent_core::data::catalogue::Catalogue;
-use regent_core::data::fourcc::FourCc;
-use regent_draw::sun::model::{Model, Proxies};
 
 use crate::files::env;
-
-/// A building with a model: the guardhouse.
-pub const GUARDHOUSE: FourCc = FourCc::new(b"ABE1");
 
 /// HD's expansion dataset, indexed once a process. Needs `MAJESTY_HD`.
 pub fn hd() -> &'static Catalogue<'static> {
@@ -185,14 +180,4 @@ fn linked(target: &Path, link: &Path) {
         std::fs::create_dir_all(link.parent().expect("a parent")).expect("made");
         std::os::unix::fs::symlink(target, link).expect("linked");
     }
-}
-
-/// The guardhouse's model: `regent_draw`'s test fixture, our own generic
-/// one.
-pub fn proxies() -> Proxies {
-    const FIXTURE: &[u8] = include_bytes!("../../regent_draw/tests/fixtures/guardhouse.glb");
-
-    let model = Model::gltf(FIXTURE, None).expect("reads");
-
-    [(GUARDHOUSE, model)].into_iter().collect()
 }

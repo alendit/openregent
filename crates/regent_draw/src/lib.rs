@@ -6,9 +6,9 @@
 //! ```text
 //!  regent_core
 //!     └── regent_draw
-//!           both:          data, frame, material, plain, shadow, stage,
+//!           both:          data, material, plain, shadow, stage,
 //!                          terrain, texture
-//!           openregent only: map, art, present, ring, smooth, veil, cull, wind, sun, settle,
+//!           openregent only: map, art, present, ring, smooth, veil, cull, wind, settle,
 //!                          lie, soft (the last three also under map and
 //!                          material)
 //!           tests:         compile
@@ -21,7 +21,6 @@ pub mod compile;
 pub mod compose;
 pub mod cull;
 pub mod data;
-pub mod frame;
 pub mod instance;
 pub mod kept;
 pub mod lie;
@@ -36,7 +35,6 @@ pub mod smooth;
 pub mod soft;
 mod sort;
 pub mod stage;
-pub mod sun;
 pub mod terrain;
 pub mod texture;
 pub mod veil;

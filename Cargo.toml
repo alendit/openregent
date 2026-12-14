@@ -38,11 +38,8 @@ bevy = { version = "0.20", default-features = false, features = [
     "bevy_sprite",
     "bevy_sprite_render",
     "png",
-    # Model shadows (`regent_draw::sun`): a directional light's shadow map.
+    # The world's 3D camera and materials (`regent_draw::stage`).
     "bevy_pbr",
-    # Its soft shadows' size on the light, and the map's linear sampler:
-    # our own sampling reads both (`regent_draw::sun`, `shaders/lit.wesl`).
-    "experimental_pbr_pcss",
     # Sound.
     "audio",
 ] }
