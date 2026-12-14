@@ -8,8 +8,9 @@
 //!  pools           the ground's patches (compute), upscaling (async compute)
 //! ```
 //!
-//! On macOS, the render world's schedules also run on the main thread
-//! because Metal window surfaces access AppKit's `NSView`.
+//! On macOS there is no render thread: a Metal surface must be made on
+//! the main thread, and the single-threaded executor ignores Bevy's mark
+//! (`NonSendMarker`) that would send `create_surfaces` there.
 //!
 //! Bevy's multithreaded executor wakes pool threads for each system. The
 //! frame's systems are many and short, so the waking costs more than the

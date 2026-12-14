@@ -273,13 +273,28 @@ futex calls a frame in a late game; single-threaded, that frame takes
 about half the time on 1, 2 and 16 cores.
 
 The pools stay Bevy's: the ground's patches draw on the compute pool,
-upscaling on the async compute pool. Without the render thread a frame
-takes longer.
+upscaling on the async compute pool.
+
+macOS has no render thread: a Metal surface must be made on the main
+thread, and the single-threaded executor runs Bevy's `create_surfaces`
+on the thread it is on. The alternative keeps the render thread, with the
+`Render` schedule alone on Bevy's executor, which sends such a system to
+the main thread; not tried on a Mac. Mean frame interval of the `threads`
+cases' game, ms (Linux, 8 cores with 16 threads):
+
+| | 1 core | 2 | all |
+|---|---|---|---|
+| as played | 2.40 | 1.50 | 1.35 |
+| no render thread (macOS) | 2.71 | 2.07 | 2.15 |
+| `Render` on Bevy's executor | 3.36 | 2.05 | 1.49 |
+| every schedule on Bevy's executor | 4.25 | 2.76 | 2.02 |
 
 Switches for the `threads` cases (`x-<config>-<cores>`):
 `MAJ_PERF_EXECUTOR=multi` (Bevy's executor), `MAJ_PERF_POOL=<n>` (compute
 pool threads; IO and async compute 1 each) and `MAJ_PERF_UNPIPELINED=1`
-(no render thread). The summary's `vol k` is the voluntary context
+(no render thread, as on macOS). These cases leave out `MAJ_PERF_GPU=1`:
+Bevy's GPU timers panic when its executor ends a span on another thread
+than began it. The summary's `vol k` is the voluntary context
 switches in thousands: the threads' waits.
 
 ## Traces
