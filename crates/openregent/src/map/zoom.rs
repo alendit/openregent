@@ -220,7 +220,7 @@ pub fn snap(mut view: ResMut<View>, mut step: ResMut<Step>) {
 }
 
 /// Back to 1:1 in smooth zoom: the 0 key, or a middle click. A middle
-/// drag pans (`stage::pan`), so the cursor must stay put.
+/// drag pans (`pan::drag`), so the cursor must stay put.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "a Bevy system takes its parameters by value"

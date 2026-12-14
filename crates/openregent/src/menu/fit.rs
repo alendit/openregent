@@ -96,6 +96,19 @@ impl Fit {
         pos2(0.0, 0.0) + (at - self.origin) / self.scale
     }
 
+    /// [`Fit::back`], on `frame` where `at` is on `window`: float error
+    /// can put the window's exact edge a hair outside the frame over it.
+    #[must_use]
+    pub fn onto(self, at: Pos2, window: Rect, frame: Rect) -> Pos2 {
+        let p = self.back(at);
+
+        if window.contains(at) {
+            frame.clamp(p)
+        } else {
+            p
+        }
+    }
+
     /// A layout rectangle on the window.
     #[must_use]
     pub fn rect(self, r: Rect) -> Rect {
@@ -700,6 +713,21 @@ mod tests {
         assert_eq!(push(pos2(1393.0, 1193.0), FRAME, 8.0), vec2(-1.0, -1.0));
         assert_eq!(push(pos2(700.0, 3.0), FRAME, 8.0), vec2(0.0, 1.0));
         assert_eq!(push(pos2(1500.0, 3.0), FRAME, 8.0), Vec2::ZERO);
+    }
+
+    #[test]
+    fn the_spread_maps_edges_follow_the_window() {
+        let window = Rect::from_min_size(Pos2::ZERO, vec2(1512.0, 982.0));
+        let (fit, size) = spread(window);
+        let frame = Rect::from_min_size(Pos2::ZERO, size);
+        let pushed = |y| push(fit.onto(pos2(756.0, y), window, frame), frame, 8.0);
+
+        // The top edge is the one float error puts outside.
+        assert!(!frame.contains(fit.back(pos2(756.0, 0.0))));
+        assert_eq!(pushed(0.0), vec2(0.0, 1.0));
+        assert_eq!(pushed(981.0), vec2(0.0, -1.0));
+        assert_eq!(pushed(10.0), Vec2::ZERO);
+        assert_eq!(pushed(-1.0), Vec2::ZERO);
     }
 
     /// The bottom bar's pieces, each snapped to pixels on its own, still

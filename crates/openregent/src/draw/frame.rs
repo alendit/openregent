@@ -172,7 +172,7 @@ fn update(app: &mut App) {
         (
             (
                 zoom::systems().run_if(undraped),
-                stage::pan.run_if(ui::over_map).run_if(undraped),
+                pan::drag.run_if(undraped),
                 (keys().run_if(undraped), crate::game::speed::apply),
                 input::send,
                 input::want,

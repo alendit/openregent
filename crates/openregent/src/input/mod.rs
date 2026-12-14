@@ -111,7 +111,7 @@ pub fn press(
     orders: Res<Orders>,
     mut clicks: ResMut<Clicks>,
 ) {
-    // Shift with the left button pans (`stage::pan`).
+    // Shift with the left button pans (`pan::drag`).
     let panning = keys.pressed(KeyCode::ShiftLeft);
     let left = buttons.just_pressed(MouseButton::Left) && !panning;
     let other = buttons.get_just_pressed().any(|b| *b != MouseButton::Left);
@@ -340,7 +340,7 @@ pub fn click(
     mut awaited: ResMut<Awaited>,
     mut interface: ResMut<Interface>,
 ) {
-    // Shift with the left button pans (`stage::pan`).
+    // Shift with the left button pans (`pan::drag`).
     let panning = keys.pressed(KeyCode::ShiftLeft);
     let clicked = buttons.just_pressed(MouseButton::Left) && !panning;
     let aimed = pointing.aimed();

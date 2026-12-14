@@ -166,7 +166,7 @@ pub fn pick(
     mut selected: ResMut<Selected>,
     mut reading: ResMut<Reading>,
 ) {
-    // Shift with the left button pans (`stage::pan`). A double click's
+    // Shift with the left button pans (`pan::drag`). A double click's
     // second press is `WM_LBUTTONDBLCLK`, which selects nothing.
     let panning = keys.pressed(KeyCode::ShiftLeft);
     let double = clicks.now == Some(Press::Double);
