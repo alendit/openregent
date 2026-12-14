@@ -172,7 +172,44 @@ impl Gpu {
 /// The asks of a frame, as the render world takes them; their big
 /// pictures held to the next.
 #[derive(Resource, Default)]
-struct Sent(Vec<(Handle<Image>, Job)>);
+struct Sent {
+    /// This frame's jobs.
+    now: Vec<(Handle<Image>, Job)>,
+    /// The big pictures of the last [`PATIENCE`] frames' jobs, kept for
+    /// the render world to draw from where its images came late.
+    held: std::collections::VecDeque<Vec<Handle<Image>>>,
+}
+
+/// Frames a job waits for its images in the render world: the images of
+/// a frame's asks reach it a frame late at times (the first frames of a
+/// window), and a job dropped leaves its lent texture undrawn for as long
+/// as its entry is held, a blank picture.
+const PATIENCE: u8 = 8;
+
+/// `waiting` and `fresh` jobs, split into those whose images `ready` says
+/// are in the render world, and those kept for the next frame with their
+/// frames waited counted; one waited [`PATIENCE`] frames is dropped.
+fn due(
+    waiting: Vec<(Job, u8)>,
+    fresh: Vec<Job>,
+    ready: impl Fn(&Job) -> bool,
+) -> (Vec<Job>, Vec<(Job, u8)>) {
+    let (mut now, mut later) = (Vec::new(), Vec::new());
+
+    for (job, waited) in waiting.into_iter().chain(fresh.into_iter().map(|j| (j, 0))) {
+        if ready(&job) {
+            now.push(job);
+        } else if waited < PATIENCE {
+            later.push((job, waited + 1));
+        }
+    }
+
+    (now, later)
+}
+
+/// The render world's jobs waiting for their images.
+#[derive(Resource, Default)]
+struct Waiting(Vec<(Job, u8)>);
 
 /// One pass: `source`'s part `cut` into `target`.
 #[derive(Clone, Copy)]
@@ -202,6 +239,7 @@ impl bevy::app::Plugin for Plugin {
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             render
                 .init_resource::<Jobs>()
+                .init_resource::<Waiting>()
                 .add_systems(RenderStartup, init)
                 .add_systems(ExtractSchedule, extract)
                 .add_systems(Render, draw.in_set(RenderSystems::Queue));
@@ -227,7 +265,7 @@ fn lend(
         let gpu = art.gpu();
 
         gpu.side = side.0;
-        sent.0 = gpu
+        let now: Vec<_> = gpu
             .asked
             .drain(..)
             .filter_map(|ask| {
@@ -254,6 +292,15 @@ fn lend(
                 sent
             })
             .collect();
+
+        sent.held
+            .push_back(now.iter().map(|(h, _)| h.clone()).collect());
+
+        while sent.held.len() > usize::from(PATIENCE) {
+            sent.held.pop_front();
+        }
+
+        sent.now = now;
 
         while gpu.free.len() < POOL {
             let handle = images.reserve_handle();
@@ -356,7 +403,7 @@ fn extent(size: [usize; 2]) -> Extent3d {
     reason = "a Bevy system takes its parameters by value"
 )]
 fn extract(mut commands: Commands, sent: Extract<Res<Sent>>) {
-    commands.insert_resource(Jobs(sent.0.iter().map(|(_, job)| *job).collect()));
+    commands.insert_resource(Jobs(sent.now.iter().map(|(_, job)| *job).collect()));
 }
 
 /// The pipeline, made at once: no frame waits on it.
@@ -374,24 +421,28 @@ fn init(mut commands: Commands, device: Res<RenderDevice>) {
     reason = "a Bevy system takes its parameters by value"
 )]
 fn draw(
-    jobs: Res<Jobs>,
+    (jobs, mut waiting): (Res<Jobs>, ResMut<Waiting>),
     images: Res<RenderAssets<GpuImage>>,
     (device, queue): (Res<RenderDevice>, Res<RenderQueue>),
     shrinker: Option<Res<Shrinker>>,
 ) {
-    if let Some(shrinker) = shrinker.filter(|_| !jobs.0.is_empty()) {
+    let (now, later) = due(std::mem::take(&mut waiting.0), jobs.0.clone(), |job| {
+        images.get(job.source).is_some() && images.get(job.target).is_some()
+    });
+
+    waiting.0 = later;
+
+    if let Some(shrinker) = shrinker.filter(|_| !now.is_empty()) {
         let device = device.wgpu_device();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("art shrink"),
         });
 
-        for job in &jobs.0 {
+        for job in &now {
             if let (Some(source), Some(target)) = (images.get(job.source), images.get(job.target)) {
                 let textures = (&*source.texture, &*target.texture);
 
                 shrinker.encode(device, &mut encoder, textures, job.cut);
-            } else {
-                warn!("art: a shrink's texture is not on the GPU");
             }
         }
 
@@ -573,6 +624,53 @@ mod tests {
     use super::*;
     use crate::art::shrink;
     use bevy_egui::egui::{Color32, pos2};
+
+    fn job(n: u32) -> Job {
+        Job {
+            source: AssetId::Uuid {
+                uuid: bevy::asset::uuid::Uuid::from_u128(u128::from(n)),
+            },
+            target: AssetId::Uuid {
+                uuid: bevy::asset::uuid::Uuid::from_u128(u128::from(n) + 100),
+            },
+            cut: Rect::NOTHING,
+        }
+    }
+
+    /// A job whose images the render world has not yet is kept for a later
+    /// frame, not dropped: dropped, its lent texture is never drawn and
+    /// shows blank for as long as its entry is held.
+    #[test]
+    fn a_job_without_its_images_waits_for_them() {
+        let (a, b) = (job(1), job(2));
+        let (now, waiting) = due(vec![], vec![a, b], |j| j.source == a.source);
+
+        assert_eq!(now.len(), 1);
+        assert_eq!(waiting.len(), 1);
+
+        // The next frame its images are there.
+        let (now, waiting) = due(waiting, vec![], |_| true);
+
+        assert_eq!(now.len(), 1);
+        assert!(waiting.is_empty());
+    }
+
+    /// A job whose images never come is given up after [`PATIENCE`]
+    /// frames, so none waits forever.
+    #[test]
+    fn a_job_is_given_up_after_its_patience() {
+        let mut waiting = vec![];
+        let mut fresh = vec![job(1)];
+
+        for _ in 0..=PATIENCE {
+            let (now, still) = due(waiting, std::mem::take(&mut fresh), |_| false);
+
+            assert!(now.is_empty());
+            waiting = still;
+        }
+
+        assert!(waiting.is_empty());
+    }
 
     /// A picture of `size` noisy, part-transparent pixels, premultiplied.
     fn noise(size: [usize; 2]) -> ColorImage {
