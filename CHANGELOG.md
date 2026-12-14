@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Text placement in guild Spells window
+- Various UI placement and look fixes:
+  - Draw gold frame around the ingame view
+  - Hide scrollbar when there's nothing to scroll
+  - Add sometimes missing scrollbar background
+  - When "Rage of Krolm" spell button setting is enabled, draw its disabled icon as well
+- Missing button click sounds are now played
+- Edge-scrolling sometimes failed to work in the Quest Map
+
+### Added
+
+- Drag Quest Map with primary mouse key as a setting, default On.
+
+### Changed
+
+- Drag-scrolling behaviour slightly changed: it now continues over UI panels, and stops on screen edge
+
 ## [0.7.1] - 2026-11-21
 
 ### Fixed
