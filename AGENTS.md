@@ -15,6 +15,13 @@ Take openregent screenshots with `tools/shot.sh`: a hidden display (headless
 cage), scratch data dirs, no window on the user's desktop. Don't run
 `--screenshot` directly.
 
+Make worktrees with `tools/worktree.sh <slug>`, not `git worktree add`: it
+branches `.worktrees/<slug>` from `main`, with `.env` and a copy of
+`target/debug`, so dependencies are not rebuilt. Claude Code's own worktrees go
+through it too (`.claude/settings.json`). In one made another way, run
+`tools/worktree.sh --here`. Don't set `CARGO_TARGET_DIR`. `local/` is only in
+the main checkout: read and write it there.
+
 Every guess and inferral must be explicitly noted as being such, and should where possible instead be verified with a parser or tool. Simple grepping often produces wrong results.
 
 If a thing could be verified by game knowledge, ask the user for input.
