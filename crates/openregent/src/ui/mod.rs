@@ -846,7 +846,7 @@ fn around(
         Option<String>,
         Option<view::panel::scroll::ScrollSubject<'_>>,
         Held,
-        Option<u32>,
+        bars::Slot,
     ),
     (orders, spells): (&mut orders::Panel, &mut Memo<u32, Vec<SpellOffer>>),
 ) -> bars::Pressed {
@@ -914,15 +914,37 @@ fn around(
 
         bars::spell_bar(
             &mut canvas,
-            (&layout, &grid, width),
+            (
+                &layout,
+                &grid,
+                (
+                    width,
+                    main.and_then(|m| m.panel.art)
+                        .map(|(r, s)| crate::panel::ink::Pic::of(r, s)),
+                ),
+            ),
             buttons,
             (world, game.local, offers, game.corpus),
             orders,
         );
 
-        if let (Some(temple), Some(cell)) = (rage, grid.cell(buttons.len())) {
-            bars::rage(&mut canvas, cell, (game, temple), orders);
+        if let Some(cell) = grid.cell(buttons.len()).filter(|_| rage.placed()) {
+            bars::rage(&mut canvas, cell, (game, rage), orders);
         }
+    }
+
+    if let Some(main) = main {
+        let mut canvas = Canvas {
+            ui,
+            ink: &mut panels.ink,
+            art,
+            source,
+            catalogue,
+            fit: bars::WINDOW,
+            salt: "rail",
+        };
+
+        bars::rail(&mut canvas, main, frame);
     }
 
     pressed
@@ -939,7 +961,7 @@ fn spells_over(frame: &Frame) -> Vec<egui::Rect> {
 
 /// The spell bar's buttons' places across `frame`'s map, `rage`'s Rage
 /// last.
-fn spell_grid(frame: &Frame, buttons: &[spell_bar::Button], rage: Option<u32>) -> Grid {
+fn spell_grid(frame: &Frame, buttons: &[spell_bar::Button], rage: bars::Slot) -> Grid {
     layout::spell_grid(&bars::groups(buttons, rage), frame.map.width(), frame.scale)
 }
 

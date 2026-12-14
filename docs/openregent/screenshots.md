@@ -41,6 +41,8 @@ Aids for panels:
 | `--warm <frames>` | Plays that many frames first (with `--bot`, its presses) |
 | `--select CODE[:N]` | Selects the Nth piece of a descriptor; none: an error naming it and the pieces shown, exit 1 (`a_select_missing_names_its_code`) |
 | `--page` | Opens a page under the selection |
+| `--rage-on-spell-bar true` | The Rage of Krolm's button on the spell bar (off in a shot) |
+| `--spells-closed true` | Shuts the spell bar (open at a new game) |
 | `--zoom <z>` | Draws at that zoom, smooth zoom on |
 | `--dialog options\|goals\|settings` | Opens `AP36`, `AP88` or the settings editor over the game |
 | `--dialog chat\|stopped\|rename` | Opens the chat line with a line typed, the stopped game's box with a long reason, or (with `--select`) the unit's name box with a name typed |
@@ -64,7 +66,8 @@ mid grey where equal. At 1920 × 1200 openregent's column is wider than
 HD's (the map starts at x 292), so the shift is not zero.
 
 **Measured**: in both, the view stands flush on the map's left and bottom edges, as HD's
-minimap view box shows. Buildings, trees and shadows cancel pixel for
+minimap view box shows (openregent's runs on under the right rail, 4
+pixels past HD's). Buildings, trees and shadows cancel pixel for
 pixel. Ground variants do not (they are invented, below), so the absolute
 figure is mostly that; the signed figure is the colour difference. The
 selection ring on the start palace lowers every land's absolute difference
@@ -341,17 +344,34 @@ longer), in the original's pictures, text as the menus' (`panel`).
   at (0, 428), the mini view's frame (`apmk_pieces_fall_in_their_places`).
 - Top bar (29 high): gold and day. Bottom bar (35): SPELLS, the message
   strip and OPTIONS.
-- Spell bar, open: a band above the bottom bar, the bars' width, `AP92`'s
-  frame `INDz` 1012 kept at its ends and repeated between
-  (`a_frame_picture_keeps_its_ends_and_repeats_its_middle`). Buttons laid
-  out by `layout::spell_grid`: 25 apart from (4, 4), 5 more between temples
-  (**Inferred** from the base `AP92`); a new row where the next button, or
-  a temple that fits a row whole, does not fit. Rows stack upward, 29
-  apart; the band is `AP92`'s 34 high plus 29 a row, over the map's bottom
-  (`Frame::with_spells`), which keeps its size; a click there is the bar's
-  (`a_narrow_bar_wraps_into_rows_stacked_upward`,
-  `a_click_on_the_spell_bar_or_options_does_not_reach_the_map`). A
-  departure: the original's `AP92` is 590 wide.
+- The frame (**Measured**, captures of HD at 1680 × 1050): gold rails run
+  unbroken along the top bar's foot, down the map's right edge and along
+  the bottom bar's top, joining the column's rail on the left; the top
+  rail ends in `INse` 1010, a corner, and the right rail in the bottom
+  bar's. Pictures are drawn at their own size, a wide one repeated (the
+  bottom bar's `INse` 1002 repeats every 278 pixels), never stretched to
+  its rectangle, which is a pixel or two off the art's
+  (`a_picture_repeats_whole_and_the_last_is_cut`). The original's map ends
+  4 pixels short of the window's right edge; here it runs to the edge and
+  the rail (`bars::rail`) lies over its last pixels. Its view, picking and
+  edge scrolling are the window's. The left rail's pieces are all
+  drawn as pictures (`Canvas::resampled`): flat bands beside a picture
+  holding the same rail do not line up at a scale that is not whole.
+- Spell bar, open: the original's `AP92` (590 wide, `INDz` 1012) is a
+  frame round the spell icons alone, its last 8 rows over the bottom bar's
+  rails; the map ends 26 above the bottom bar, and right of the frame the
+  panel's stone shows to the rail (**Measured**, the same captures;
+  `layout::SPELL_OVERLAP`, `the_bar_is_as_wide_as_its_buttons`). Here
+  the same: the frame goes round the buttons (`Grid::width`), stone
+  right of it. The map's view keeps its size, the bar lying over its
+  bottom (`Frame::with_spells`); a click there is the bar's
+  (`a_click_on_the_spell_bar_or_options_does_not_reach_the_map`). Buttons
+  laid out by `layout::spell_grid`: 25 apart from (4, 4), 5 more between
+  temples (**Inferred** from the base `AP92`); a new row where the next
+  button, or a temple that fits a row whole, does not fit. Rows stack
+  upward, 29 apart (`a_narrow_bar_wraps_into_rows_stacked_upward`). A
+  departure: the grid wraps and holds the expansion's 28, the original's
+  `AP92` 590 wide.
 - Scale (`layout::Frame`, `layout::scale`, the menus' too): window height /
   848 for everything. The column is `206 × scale` wide, its shape kept. The
   bars are as tall at that scale, pieces kept to their left or right edge
