@@ -46,6 +46,12 @@ pub const SPELL_BAR: f32 = 34.0;
 /// A spell button's side, HD pixels: the base `AP92`'s 25 × 25.
 pub const SPELL_CELL: f32 = 25.0;
 
+/// How many of the spell bar's bottom rows lie over the bottom bar's top,
+/// HD pixels: the bar's last rows repeat the bottom bar's rails, so the
+/// two meet in one frame. **Measured**: the captures of HD at 1680 × 1050
+/// (spell bar open), where the bar's top is 26 above the bottom bar's.
+pub const SPELL_OVERLAP: f32 = 8.0;
+
 /// The spell bar's margin left and above a row, HD pixels: `AP92`'s
 /// buttons start at (4, 4).
 const SPELL_MARGIN: f32 = 4.0;
@@ -103,10 +109,13 @@ impl Frame {
     }
 
     /// The frame with a spell bar `height` HD pixels high over the map's
-    /// bottom, at most the whole map. The map keeps its size.
+    /// bottom, at most the whole map; its last [`SPELL_OVERLAP`] rows lie
+    /// over the bottom bar, so `spells` holds what covers the map. The
+    /// map keeps its size.
     #[must_use]
     pub fn with_spells(self, height: f32) -> Frame {
-        let top = (self.map.max.y - height * self.scale).max(self.map.min.y);
+        let shown = (height - SPELL_OVERLAP).max(0.0);
+        let top = (self.map.max.y - shown * self.scale).max(self.map.min.y);
 
         Frame {
             spells: Rect::from_min_max(pos2(self.map.min.x, top), self.map.max),
@@ -150,6 +159,15 @@ impl Grid {
             0 => 0.0,
             _ => SPELL_BAR + more * SPELL_ROW,
         }
+    }
+
+    /// The bar's width, HD pixels: its buttons and a margin each side.
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.at
+            .iter()
+            .map(|at| at.x + SPELL_CELL + SPELL_MARGIN)
+            .fold(0.0, f32::max)
     }
 
     /// Button `i`'s cell, where it is drawn and pressed.
@@ -292,7 +310,7 @@ mod tests {
         assert_eq!(frame.spells.height(), 0.0);
         assert_eq!(
             open.spells,
-            Rect::from_min_max(pos2(206.0, 779.0), pos2(1680.0, 813.0))
+            Rect::from_min_max(pos2(206.0, 787.0), pos2(1680.0, 813.0))
         );
         assert_eq!(open.map, frame.map);
         assert_eq!(open.bottom, frame.bottom);
@@ -319,6 +337,16 @@ mod tests {
         // A new temple: 5 more.
         assert_eq!(grid.at[6], pos2(159.0, 4.0));
         assert_eq!(grid.at[27], pos2(4.0 + 28.0 * 25.0 + 7.0 * 5.0 - 25.0, 4.0));
+    }
+
+    /// The frame goes round the buttons alone: 28 buttons and 7 temple gaps
+    /// between two margins.
+    #[test]
+    fn the_bar_is_as_wide_as_its_buttons() {
+        let grid = spell_grid(&expansion(), 1474.0, 1.0);
+
+        assert_eq!(grid.width(), 743.0);
+        assert_eq!(Grid::default().width(), 0.0);
     }
 
     #[test]

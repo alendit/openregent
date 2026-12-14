@@ -7,10 +7,10 @@
 //!  x < 206, y < 848    the column, at its scale
 //!  y < 29              the top bar: from its left or right edge,
 //!  y ≥ 1165            the bottom bar   a piece wider than 1000 stretched
-//!  x ≥ 1916            the map's right edge: not drawn
+//!  x ≥ 1916            the map's right edge: the rail down it
 //! ```
 
-use bevy_egui::egui::{Color32, Pos2, Rect, pos2, vec2};
+use bevy_egui::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 use regent_core::data::fourcc::FourCc;
 use regent_core::data::smnu;
 use regent_core::data::text::Text;
@@ -33,7 +33,7 @@ use super::upper::Game;
 use crate::files::config::Enhancements;
 use crate::input::orders::{self, Mode};
 use crate::menu::fit::Fit;
-use crate::ui::layout::{Anchor, COLUMN, Frame, Grid, SCREEN_WIDTH, TOP_BAR};
+use crate::ui::layout::{Anchor, COLUMN, Frame, Grid, SCREEN_WIDTH, SPELL_OVERLAP, TOP_BAR};
 
 /// `APMK`'s controls the column and bars fill themselves.
 pub mod id {
@@ -110,16 +110,18 @@ pub enum Place {
     Column,
     Top,
     Bottom,
+    /// The rail down the map's right edge.
+    Right,
     Elsewhere,
 }
 
 /// `rect`'s place, HD pixels.
 #[must_use]
 pub fn place(rect: Rect) -> Place {
-    if rect.left() < COLUMN.x && rect.top() < COLUMN.y {
+    if rect.left() < COLUMN.x - 1.0 && rect.top() < COLUMN.y {
         Place::Column
     } else if rect.left() >= RIGHT_EDGE - 1.0 && rect.width() < 10.0 {
-        Place::Elsewhere
+        Place::Right
     } else if rect.top() < TOP_BAR && rect.left() >= COLUMN.x - 1.0 {
         Place::Top
     } else if rect.top() >= BOTTOM_TOP && rect.left() >= COLUMN.x - 4.0 {
@@ -188,7 +190,7 @@ pub fn column(canvas: &mut Canvas<'_>, main: &Layout) {
                 Tone::Plain
             };
 
-            canvas.stretched(Pic::of(record, set), tone, r);
+            canvas.resampled(Pic::of(record, set), tone, r);
         }
 
         if let Some(tip) = c.tooltip.as_deref() {
@@ -297,18 +299,145 @@ pub fn bars(canvas: &mut Canvas<'_>, main: &Layout, frame: &Frame) {
 
         let wanted = if top > 0.0 { Place::Bottom } else { Place::Top };
 
-        for (pic, r) in pieces(main, wanted) {
-            canvas.stretched(pic, Tone::Plain, bar_rect(frame, r, (top, bar)));
+        for (pic, r) in pieces(main, |p| p == wanted) {
+            let wide = if r.width() >= STRETCH {
+                Span::Repeated
+            } else {
+                Span::Own
+            };
+
+            laid(
+                canvas,
+                pic,
+                bar_rect(frame, r, (top, bar)),
+                (wide, frame.scale),
+            );
         }
     }
+}
+
+/// How a piece fills its rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Span {
+    /// The picture at its own size from the rectangle's top left, as the
+    /// original draws it: a rectangle a pixel or two off the picture's
+    /// size does not stretch it.
+    Own,
+    /// The picture repeated along the rectangle's length.
+    Repeated,
+}
+
+/// `pic` on window rectangle `at`, at its own size times `scale`, whole
+/// across `at`'s width as `span` says. The original draws a picture at its
+/// size and repeats it, never stretches it; stretching 35 rows into a
+/// 34 row rectangle drops one, and the bar's lines no longer meet.
+fn laid(canvas: &mut Canvas<'_>, pic: Pic, at: Rect, (span, scale): (Span, f32)) {
+    if let Some(size) = canvas.size(pic) {
+        // One repeat is a whole number of window pixels, so the next
+        // starts where the last ends: made at its rounded size, a repeat
+        // cut by rounding apart from its neighbour leaves a seam.
+        let side = whole_side(size, scale);
+        let min = (at.min.to_vec2() / scale).to_pos2();
+        let width = match span {
+            Span::Own => side.x,
+            Span::Repeated => at.width() / scale,
+        };
+
+        canvas.fit = Fit {
+            scale,
+            origin: Pos2::ZERO,
+        };
+
+        for (x, w) in runs(width, side.x) {
+            let rect = Rect::from_min_size(min + vec2(x, 0.0), side);
+            let clip = Rect::from_min_size(rect.min, vec2(w, side.y));
+
+            canvas.cut(pic, rect, clip);
+        }
+
+        canvas.fit = WINDOW;
+    }
+}
+
+/// A repeat of a picture `size` panel pixels at `scale`: a whole number of
+/// window pixels, in panel pixels.
+fn whole_side(size: Vec2, scale: f32) -> Vec2 {
+    (size * scale).round().max(Vec2::splat(1.0)) / scale
+}
+
+/// A length `length` covered by a picture `side` long, repeated: each
+/// repeat's start and its length shown, the last cut short.
+fn runs(length: f32, side: f32) -> Vec<(f32, f32)> {
+    let mut out = Vec::new();
+    let mut at = 0.0;
+
+    while side > 0.0 && at < length {
+        out.push((at, side.min(length - at)));
+        at += side;
+    }
+
+    out
+}
+
+/// The rail down the map's right edge, over the map's last pixels: the
+/// picture repeated from the top bar to the bottom bar. The original's
+/// map ends where it starts; here the map runs to the window's edge and
+/// the rail lies over its edge.
+pub fn rail(canvas: &mut Canvas<'_>, main: &Layout, frame: &Frame) {
+    let mut pieces: Vec<_> = pieces(main, |p| p == Place::Right).collect();
+
+    pieces.sort_by(|a, b| a.1.top().total_cmp(&b.1.top()));
+
+    // The upper piece is a short picture repeated; the lower, one picture
+    // as tall as the layout's rest, ends in the bottom corner, over the
+    // bottom bar's right end.
+    let [(pic, r), .., (tail, _)] = pieces[..] else {
+        return;
+    };
+    let (Some(size), Some(end)) = (canvas.size(pic), canvas.size(tail)) else {
+        return;
+    };
+
+    let s = frame.scale;
+    let x = frame.bar_x(r.left(), Anchor::Right);
+    let top = frame.top.max.y + (r.top() - TOP_BAR) * s;
+    let span = Rect::from_min_max(pos2(x, top), pos2(x + size.x * s, frame.bottom.min.y));
+
+    canvas.fit = Fit {
+        scale: s,
+        origin: span.min,
+    };
+
+    // A repeat a whole number of window pixels, as [`laid`]'s.
+    let whole = whole_side(size, s);
+
+    for (y, h) in runs(span.height() / s, whole.y) {
+        let rect = Rect::from_min_size(pos2(0.0, y), whole);
+
+        canvas.cut(pic, rect, Rect::from_min_size(rect.min, vec2(whole.x, h)));
+    }
+
+    // The tail's picture ends at the window's bottom.
+    let from = pos2(x, frame.bottom.max.y - end.y * s);
+    let low = Rect::from_min_max(pos2(0.0, (frame.bottom.min.y - from.y) / s), end.to_pos2());
+
+    canvas.fit = Fit {
+        scale: s,
+        origin: from,
+    };
+    canvas.cut(tail, Rect::from_min_size(Pos2::ZERO, end), low);
+    canvas.fit = WINDOW;
 }
 
 /// The pictures [`bars`] draws in bar `wanted`, in order, and their HD
 /// rectangles: not SPELLS and OPTIONS, which [`buttons`] draws, nor the
 /// empty picture, which would veil the title scroll half black.
-fn pieces(main: &Layout, wanted: Place) -> impl Iterator<Item = (Pic, Rect)> + '_ {
+fn pieces<'a>(
+    main: &'a Layout,
+    wanted: impl Fn(Place) -> bool + 'a,
+) -> impl Iterator<Item = (Pic, Rect)> + 'a {
     main.controls.iter().filter_map(move |c| {
-        let r = sheet::rect(c).filter(|r| place(*r) == wanted)?;
+        let r = sheet::rect(c).filter(|r| wanted(place(*r)))?;
         let (record, set) = c.art.filter(|&a| a != sheet::NO_ART)?;
         let own = [id::SPELLS, id::OPTIONS].contains(&c.id.unwrap_or(0));
 
@@ -669,18 +798,31 @@ const RAGE_NAME: usize = 167;
 /// The Rage's share left, over its unlit icon (**Inferred**: taste).
 const RAGE_LEFT: Color32 = Color32::from_black_alpha(150);
 
-/// The spell bar, `width` panel pixels wide, `buttons` at their places in
-/// `grid`, full size: each lit where the crown may cast it; a press or its
-/// key aims it, or casts `SuperCharge` at once. A departure: the
-/// original's bar is `AP92` as it stands (docs/openregent/screenshots.md).
+/// The spell bar over a band `width` panel pixels wide, `buttons` at their
+/// places in `grid`, full size: each lit where the crown may cast it; a
+/// press or its key aims it, or casts `SuperCharge` at once. The frame
+/// goes round the buttons alone and the panel's picture `back` fills the
+/// band right of it, as the original's `AP92` stands in its bar's width
+/// (docs/openregent/screenshots.md); the grid wraps and carries more
+/// buttons, a departure.
 pub fn spell_bar(
     canvas: &mut Canvas<'_>,
-    (layout, grid, width): (&Layout, &Grid, f32),
+    (layout, grid, (width, back)): (&Layout, &Grid, (f32, Option<Pic>)),
     buttons: &[Button],
     (world, local, offers, corpus): (&World, u32, &[SpellOffer], &Corpus),
     orders: &mut orders::Panel,
 ) {
-    let whole = Rect::from_min_size(Pos2::ZERO, vec2(width, grid.height()));
+    let whole = Rect::from_min_size(Pos2::ZERO, vec2(grid.width(), grid.height()));
+
+    // Right of the frame the map is not covered by a frame, but by stone.
+    if let Some(pic) = back {
+        let bare = Rect::from_min_max(
+            pos2(whole.right(), 0.0),
+            pos2(width, whole.bottom() - SPELL_OVERLAP),
+        );
+
+        canvas.tiled(pic, bare);
+    }
 
     if let Some((record, set)) = layout.control(SPELL_FRAME).and_then(|c| c.art) {
         framed(canvas, Pic::of(record, set), whole);
@@ -861,6 +1003,30 @@ fn spans(length: f32, side: f32) -> Vec<(f32, f32, f32)> {
 mod tests {
     use super::*;
 
+    /// A repeat covers whole window pixels at any scale, so the next starts
+    /// where it ends and no seam shows where they meet (the bottom bar's
+    /// 278 pixel picture at 1.415 was 393.4 pixels, and one in three
+    /// seams showed).
+    #[test]
+    fn a_repeat_is_whole_window_pixels_at_any_scale() {
+        for scale in [0.849, 1.0, 1.238, 1.415, 1.698, 2.0] {
+            let side = whole_side(vec2(278.0, 35.0), scale);
+
+            let pixels = side.x * scale;
+
+            assert!((pixels - pixels.round()).abs() < 1e-3, "{scale}");
+            assert!((side.x - 278.0).abs() * scale <= 0.5 + 1e-3, "{scale}");
+        }
+    }
+
+    /// A bar's rail is its picture repeated whole, the last repeat cut.
+    #[test]
+    fn a_picture_repeats_whole_and_the_last_is_cut() {
+        assert_eq!(runs(10.0, 4.0), [(0.0, 4.0), (4.0, 4.0), (8.0, 2.0)]);
+        assert_eq!(runs(8.0, 4.0), [(0.0, 4.0), (4.0, 4.0)]);
+        assert_eq!(runs(0.0, 4.0), []);
+    }
+
     fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
         Rect::from_min_size(pos2(x, y), vec2(w, h))
     }
@@ -870,7 +1036,10 @@ mod tests {
         assert_eq!(place(rect(4.0, 3.0, 176.0, 176.0)), Place::Column);
         assert_eq!(place(rect(206.0, 0.0, 104.0, 26.0)), Place::Top);
         assert_eq!(place(rect(1834.0, 1165.0, 82.0, 35.0)), Place::Bottom);
-        assert_eq!(place(rect(1916.0, 28.0, 4.0, 601.0)), Place::Elsewhere);
+        assert_eq!(place(rect(1916.0, 28.0, 4.0, 601.0)), Place::Right);
+        assert_eq!(place(rect(205.0, 25.0, 1690.0, 4.0)), Place::Top);
+        assert_eq!(place(rect(1895.0, 25.0, 24.0, 6.0)), Place::Top);
+        assert_eq!(place(rect(202.0, 182.0, 4.0, 832.0)), Place::Column);
         assert_eq!(place(rect(6.0, 852.0, 190.0, 126.0)), Place::Elsewhere);
     }
 
@@ -894,7 +1063,7 @@ mod tests {
         let install = crate::files::env::Install::from_env().expect("MAJESTY_HD");
         let layouts = super::super::uidata(&install.hd);
         let main = layouts.get(&super::super::MAIN).expect("APMK");
-        let top: Vec<_> = pieces(main, Place::Top).collect();
+        let top: Vec<_> = pieces(main, |p| p == Place::Top).collect();
         let scroll = Pic::of(FourCc(*b"INse"), 1007);
         let at = top.iter().position(|(p, _)| *p == scroll).expect("scroll");
         let over: Vec<_> = top[at + 1..]

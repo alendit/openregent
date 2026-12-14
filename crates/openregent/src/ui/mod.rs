@@ -914,7 +914,15 @@ fn around(
 
         bars::spell_bar(
             &mut canvas,
-            (&layout, &grid, width),
+            (
+                &layout,
+                &grid,
+                (
+                    width,
+                    main.and_then(|m| m.panel.art)
+                        .map(|(r, s)| crate::panel::ink::Pic::of(r, s)),
+                ),
+            ),
             buttons,
             (world, game.local, offers, game.corpus),
             orders,
@@ -923,6 +931,20 @@ fn around(
         if let (Some(temple), Some(cell)) = (rage, grid.cell(buttons.len())) {
             bars::rage(&mut canvas, cell, (game, temple), orders);
         }
+    }
+
+    if let Some(main) = main {
+        let mut canvas = Canvas {
+            ui,
+            ink: &mut panels.ink,
+            art,
+            source,
+            catalogue,
+            fit: bars::WINDOW,
+            salt: "rail",
+        };
+
+        bars::rail(&mut canvas, main, frame);
     }
 
     pressed

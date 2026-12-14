@@ -204,6 +204,9 @@ pub(crate) struct Mode {
     /// With --screenshot: the page to open under the selection
     #[arg(long, value_parser = pages(), requires = "screenshot")]
     pub(crate) page: Option<panel::Page>,
+    /// With --screenshot: the spell bar closed, as its SPELLS button leaves it
+    #[arg(long, value_name = "BOOL", requires = "screenshot")]
+    pub(crate) spells_closed: Option<bool>,
     /// With --screenshot: play this many frames first, the replay's and
     /// the bot's input in them
     #[arg(long, value_name = "N", requires = "screenshot")]
@@ -471,6 +474,7 @@ impl Mode {
             aim: self.aim,
             build: self.build,
             page: self.page,
+            spells_closed: self.spells_closed,
             zoom: self.zoom,
             end: self.end,
             look: self.look,
