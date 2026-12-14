@@ -101,6 +101,7 @@ fn main() -> ExitCode {
         .init_resource::<sprites::StageShown>()
         .init_resource::<terrain::MapShown>()
         .init_resource::<stage::View>()
+        .init_resource::<stage::Drag>()
         .init_resource::<sprites::Legends>()
         .add_systems(Startup, cameras)
         // In `First`, so any drawing system can append without ordering.

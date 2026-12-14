@@ -627,7 +627,7 @@ pub fn install(app: &mut App, shot: Shot) {
             Update,
             steer
                 .in_set(crate::draw::frame::Frame::Input)
-                .before(regent_draw::stage::pan)
+                .before(crate::map::pan::drag)
                 .run_if(in_game),
         )
         .add_systems(

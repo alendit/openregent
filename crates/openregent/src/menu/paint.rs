@@ -2206,7 +2206,7 @@ fn grabbed(
 }
 
 /// How far the pointer panned the map this pass, window points: a middle
-/// drag, or a left one with Shift, as in play (`stage::pan`); a left one
+/// drag, or a left one with Shift, as in play (`pan::drag`); a left one
 /// alone where it holds the map (`grab`). `None`: no drag pans; held
 /// still, one is zero.
 fn dragged(ctx: &egui::Context, response: &egui::Response, grab: Grab) -> Option<Vec2> {

@@ -433,7 +433,8 @@ the map at its own size, scrolled by wheel and edges.
 - A middle drag, or Shift and a left drag, pans, as in play. The window's
   edges scroll (`eight_pixels_from_the_frames_edges_push_the_map`,
   `the_windows_exact_top_edge_scrolls_the_quest_map`), but not while a
-  drag pans (`the_windows_edge_scrolls_nothing_while_a_drag_pans`). The
+  drag pans, here as in play
+  (`the_windows_edge_scrolls_nothing_while_a_drag_pans`). The
   map always covers the inside of the bars
   (`the_map_stops_at_the_frames_edges`).
 - With `[ui] map_drag`, a left drag pans too, begun anywhere but

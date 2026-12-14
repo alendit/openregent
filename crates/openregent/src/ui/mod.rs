@@ -34,7 +34,6 @@ pub(crate) mod tracking;
 pub(crate) mod typeface;
 
 use bevy::prelude::*;
-use bevy::window::PrimaryWindow;
 use bevy_egui::egui;
 use egui::{LayerId, Ui, UiBuilder};
 
@@ -1151,21 +1150,6 @@ pub fn on_map(view: &View, covered: &Covered, at: Vec2) -> bool {
     let over = covered.0.iter().any(|r| r.contains(at));
 
     view.rect.is_some_and(|r| r.contains(at)) && !over
-}
-
-/// Whether the cursor is on the map ([`on_map`]): where a drag pans.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "a Bevy system takes its parameters by value"
-)]
-pub fn over_map(
-    view: Res<View>,
-    covered: Res<Covered>,
-    window: Single<&Window, With<PrimaryWindow>>,
-) -> bool {
-    window
-        .cursor_position()
-        .is_some_and(|at| on_map(&view, &covered, at))
 }
 
 /// What the interface covers, a game's; whether it is paused, which the

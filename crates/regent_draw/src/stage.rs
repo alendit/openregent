@@ -175,7 +175,51 @@ pub fn least(room: Vec2, extent: Vec2) -> f32 {
     (room / extent).max_element()
 }
 
-/// Drag to pan, on the middle button or with a modifier held.
+/// A drag that pans, on the middle button or the left with Shift: where
+/// the cursor last was, while one holds the picture.
+///
+/// ```text
+///  pressed on the picture ──> held, over panels too ──> let go
+///                             moves as the cursor does, so not at all
+///                             at the screen's edge, which stops it
+/// ```
+#[derive(Resource, Default)]
+pub struct Drag(Option<Vec2>);
+
+impl Drag {
+    /// Whether one holds the picture.
+    #[must_use]
+    pub const fn held(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Begun by a press where `on` takes the cursor, kept until let go;
+    /// how far the cursor moved it this frame.
+    pub fn follow(
+        &mut self,
+        (buttons, keys): (&ButtonInput<MouseButton>, &ButtonInput<KeyCode>),
+        cursor: Option<Vec2>,
+        on: impl FnOnce(Vec2) -> bool,
+    ) -> Vec2 {
+        let shift = keys.pressed(KeyCode::ShiftLeft);
+        let down =
+            buttons.pressed(MouseButton::Middle) || (shift && buttons.pressed(MouseButton::Left));
+        let begun = buttons.just_pressed(MouseButton::Middle)
+            || (shift && buttons.just_pressed(MouseButton::Left));
+
+        let from = match self.0 {
+            Some(last) if down => Some(last),
+            None if begun => cursor.filter(|at| on(*at)),
+            _ => None,
+        };
+
+        // Out of a window the cursor has no place: the last is kept.
+        self.0 = from.and(cursor).or(from);
+        from.zip(cursor).map_or(Vec2::ZERO, |(from, at)| at - from)
+    }
+}
+
+/// [`Drag`] to pan, begun on the picture.
 ///
 /// Left paints and right erases in the painter.
 #[allow(
@@ -183,17 +227,15 @@ pub fn least(room: Vec2, extent: Vec2) -> f32 {
     reason = "a Bevy system takes its parameters by value; that is the contract"
 )]
 pub fn pan(
-    mut motion: MessageReader<bevy::input::mouse::MouseMotion>,
-    buttons: Res<ButtonInput<MouseButton>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mut view: ResMut<View>,
+    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
+    (buttons, keys): (Res<ButtonInput<MouseButton>>, Res<ButtonInput<KeyCode>>),
+    (mut view, mut drag): (ResMut<View>, ResMut<Drag>),
 ) {
-    let dragging = buttons.pressed(MouseButton::Middle)
-        || (buttons.pressed(MouseButton::Left) && keys.pressed(KeyCode::ShiftLeft));
+    let moved = drag.follow((&buttons, &keys), window.cursor_position(), |at| {
+        view.rect.is_some_and(|r| r.contains(at))
+    });
 
-    let moved: Vec2 = motion.read().map(|m| m.delta).sum();
-
-    if dragging && moved != Vec2::ZERO {
+    if moved != Vec2::ZERO {
         view.drag(moved);
     }
 }
