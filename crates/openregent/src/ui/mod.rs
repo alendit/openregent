@@ -497,6 +497,22 @@ pub enum Surrendered {
     Yes,
 }
 
+/// The click a press going down on a panel's control made this frame
+/// (`menu::arm`), last in the frame's passes, so none is left to play in
+/// the menus.
+#[allow(clippy::needless_pass_by_value, reason = "a Bevy system")]
+pub fn heard(
+    mut contexts: bevy_egui::EguiContexts,
+    art: Res<crate::menu::Art>,
+    mut clicks: ResMut<crate::audio::ClickSounds>,
+) -> Result {
+    let wave = crate::menu::click(contexts.ctx_mut()?).and_then(|w| art.clicks.get(&w).copied());
+
+    clicks.0.extend(wave);
+
+    Ok(())
+}
+
 /// The open save or load dialog over the game, in the menus' art, and
 /// the click a press in it made this pass (`Art::clicks`), taken: no
 /// menu plays it in game (`menu::show`), so left it would play in the

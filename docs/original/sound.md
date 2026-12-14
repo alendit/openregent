@@ -182,7 +182,22 @@ Sounds: a press going down on an enabled control plays a `WAVE` directly,
 by class: `CK05`, check and radio `CK04`, list box `CK07`; scroll bars,
 combo and text boxes none. Category 1, set by the effects volume. Letting
 go, hovering and a page change play nothing; Erase Victories' Yes clicks by
-its class. Tests: `a_button_clicks_five_a_check_four_a_list_seven_a_scroll_bar_none`,
+its class. The game's panels are the same dialogs on the same manager: the
+Options menu, its goals and questions, the bottom bar, the order panels, the
+spell bar, the portrait, the hero's gear pictures, the housed icon and a
+site's cover button click as the menus do, on the press, by the control's
+class. A disabled control takes no press; neither does one the pointer
+passes through (`smnu::PASSIVE`, never hit): the day counter, and a portrait or
+cover that carries the flag. A spell button is disabled by its building's stage
+alone (and SuperCharge while it runs): gold and an Abode's rest leave it
+enabled, so it clicks. A guild's recruit buttons, the Call to Arms and the
+Rage are disabled as their offers say. A list box clicks `CK07` on a press
+anywhere in it, a greyed row too. The map and the minimap are of the text box
+class, so silent; so is a text box, a scroll bar and a combo box. Hot keys
+click nothing. **Inferred**: a press in an empty part of a list box clicks as
+a row's does; the housed icon is pressable by its owner alone (as openregent
+draws it).
+Tests: `a_button_clicks_five_a_check_four_a_list_seven_a_scroll_bar_none`,
 `every_click_is_a_shipped_wave`, `every_front_end_press_clicks_five`.
 `soundfx.cam`'s `OS01`–`OS10` ("OS Map", "OS Horn", "OS Candles"…), the
 room objects' sounds by name, are named by no executable or data file.

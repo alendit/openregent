@@ -464,6 +464,7 @@ mod tests {
     use regent_core::data::catalogue::Catalogue;
     use regent_core::data::smnu;
     use regent_core::view::menu::hotkey;
+    use regent_core::view::menu::music::PRESS as CLICK;
 
     use super::*;
     use crate::menu::fit::Fit;
@@ -589,6 +590,16 @@ mod tests {
         controls: &[ShownControl],
         key: Option<u8>,
     ) -> Option<Asked> {
+        pressing_with(ctx, (menus, paused), controls, (key, vec![]))
+    }
+
+    /// [`pressing`], with `events` given too.
+    fn pressing_with(
+        ctx: &egui::Context,
+        (menus, paused): (&mut Menus, &mut bool),
+        controls: &[ShownControl],
+        (key, events): (Option<u8>, Vec<Event>),
+    ) -> Option<Asked> {
         let catalogue: &'static Catalogue<'static> =
             Box::leak(Box::new(Catalogue::build(&[]).expect("an empty catalogue")));
         let mut ink = Ink::default();
@@ -610,6 +621,7 @@ mod tests {
         crate::input::hotkey::claim(ctx, &presses);
 
         let input = RawInput {
+            events,
             screen_rect: Some(window),
             ..RawInput::default()
         };
@@ -663,6 +675,33 @@ mod tests {
         assert_eq!(panel(Dialog::Confirm(Leave::Restart)), Some(TO_RESTART));
 
         assert_eq!(press(&mut menus, b'Y'), Some(Asked::Leave(Leave::Restart)));
+    }
+
+    /// A press going down on an in-game menu's button clicks `CK05`, as
+    /// every dialog control does (`menu::paint::arm`); letting go and
+    /// moving over it do not.
+    #[test]
+    fn a_press_on_an_options_button_clicks() {
+        let ctx = crate::ui::typeface::context();
+        let controls = [on_escape(id::RESUME, 0)];
+        let at = Pos2::new(20.0, 10.0);
+        let mut menus = Menus::default();
+        let mut paused = false;
+        let mut pass = |events| {
+            menus.show(Dialog::Options, &mut paused);
+            pressing_with(&ctx, (&mut menus, &mut paused), &controls, (None, events));
+            crate::menu::click(&ctx)
+        };
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+
+        assert_eq!(pass(vec![Event::PointerMoved(at)]), None);
+        assert_eq!(pass(vec![button(true)]), Some(CLICK));
+        assert_eq!(pass(vec![button(false)]), None);
     }
 
     /// One Escape opens the menu, the next closes it (RESUME PLAY).

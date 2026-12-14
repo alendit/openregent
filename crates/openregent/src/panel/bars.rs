@@ -248,6 +248,10 @@ pub fn mini_row(
         };
         let response = canvas.press(r.intersect(clip), ("mini row", control));
 
+        if live {
+            sheet::sound(&response, c, able);
+        }
+
         if live && let Some((record, set)) = c.art {
             let pic = Pic::of(record, set);
             let tick = if tick == Some(true) {
@@ -530,6 +534,12 @@ pub fn toggle(canvas: &mut Canvas<'_>, c: &ShownControl, tick: Tick) -> bool {
         return false;
     };
     let response = canvas.press(r, ("toggle", control));
+
+    sheet::sound(
+        &response,
+        c,
+        Able::of(State::of(c.flags) != State::Disabled),
+    );
     let pic = Pic::of(record, set);
     let look = sheet::look(&response, tick.shown_by(c.kind));
     let (slot, tone) = sheet::slot(canvas, pic, look, State::of(c.flags));
@@ -619,7 +629,12 @@ pub fn rage(
 
     match game.world.rage(game.program, game.local, temple) {
         Some(Rage::Ready(b)) => {
-            let (slot, tone) = look(1, Able::of(b.ready), (hover, press));
+            let able = Able::of(b.ready);
+            let (slot, tone) = look(1, able, (hover, press));
+
+            // No control of its own: it clicks as the spells beside it do.
+            sheet::sound_of(&response, None, able);
+
             let said = tip::appended(text, &name, tip::line::PRICE, &[b.price.into()]);
 
             canvas.picture(pic.slot(slot), tone, cell.min);
@@ -694,6 +709,8 @@ pub fn spell_bar(
         let castable = offer.is_some_and(|o| o.ready);
         let chosen = offer.is_some_and(|o| orders.orders.mode == Mode::Spell(*o));
         let response = canvas.press(cell, ("spell", b.control));
+
+        sheet::sound_of(&response, c, lit(offer));
         let (_, hover, press) = sheet::look(&response, Tick::Clear);
         let able = lit(offer);
         let pic = Pic::of(b.record, b.set);

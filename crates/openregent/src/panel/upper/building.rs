@@ -99,9 +99,15 @@ pub(super) fn building(
 
         let icon = layout.control(id::HOUSED.0).and_then(sheet::rect);
 
-        if let Some(r) = icon.filter(|_| chosen.owned)
-            && canvas.press(r, ("housed", id)).clicked()
-        {
+        let housed = icon
+            .filter(|_| chosen.owned)
+            .map(|r| canvas.press(r, ("housed", id)));
+
+        if let Some(press) = &housed {
+            sheet::sound_of(press, layout.control(id::HOUSED.0), sheet::Able::Enabled);
+        }
+
+        if housed.is_some_and(|press| press.clicked()) {
             panels.state.page = Page::Members;
             panels.state.scroll = 0.0;
             panels.state.row = None;

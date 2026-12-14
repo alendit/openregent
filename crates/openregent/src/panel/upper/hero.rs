@@ -65,6 +65,8 @@ pub(super) fn heroic(
         if let Some(r) = layout.control(control).and_then(sheet::rect) {
             let response = canvas.press(r, ("gear", control));
 
+            sheet::sound_of(&response, layout.control(control), Able::Enabled);
+
             Canvas::tip(&response, worn.name(&game.corpus.text).as_deref());
         }
     }
