@@ -12,6 +12,7 @@ use regent_core::data::catalogue::{Catalogue, Library};
 use regent_core::data::fourcc::FourCc;
 use regent_core::data::smnu::{self, Panel};
 use regent_core::data::text::Text;
+use regent_core::sim::world::guild::rage::{KROLM_TEMPLE, KROLM_TEMPLE_FIRST};
 use regent_core::sim::world::offer::SPELLS;
 use regent_core::view::menu;
 use regent_core::view::panel::spell_bar::BUTTONS;
@@ -50,6 +51,22 @@ fn named(catalogue: &Catalogue<'_>, code: FourCc) -> String {
     Unit::find(catalogue, code)
         .and_then(Result::ok)
         .map_or_else(|| panic!("no {code}"), |u| u.desc.head.title().into_owned())
+}
+
+/// The building the missing Rage's tip names is the Temple to Krolm, and
+/// its code starts with the temple's prefix: the tip never ends in nothing.
+#[test]
+fn the_missing_rage_names_the_temple_to_krolm() {
+    let library = common::library();
+    let catalogue = library.catalogue().expect("catalogue");
+    let text = Text::build(&catalogue);
+    let first = FourCc::new(&KROLM_TEMPLE_FIRST);
+    let title = named(&catalogue, first);
+    let line = tip::spell(&text, "Rage of Krolm", Spell::Needs(&title));
+
+    assert_eq!(title, "Temple to Krolm");
+    assert!(KROLM_TEMPLE_FIRST.starts_with(&KROLM_TEMPLE));
+    assert!(line.contains("requires Temple to Krolm"), "{line}");
 }
 
 /// The captures' three lines, each the button's own text and what

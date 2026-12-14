@@ -461,7 +461,7 @@ pub struct Enhancements {
     pub message_links: bool,
     #[setting(
         name = "Rage of Krolm on the spell bar",
-        about = "With a Temple to Krolm built, Rage of Krolm also has a button on the spell bar. The button darkens as the rage runs out.",
+        about = "Rage of Krolm also has a button on the spell bar, grey until a Temple to Krolm is built. The button darkens as the rage runs out.",
         group = Interface,
         default = true,
         classic = false

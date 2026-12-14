@@ -253,6 +253,9 @@ pub(crate) struct Mode {
     /// With --screenshot: `[enhancements] side_ring` for the capture
     #[arg(long, value_name = "BOOL", requires = "screenshot")]
     pub(crate) side_ring: Option<bool>,
+    /// With --screenshot: `[enhancements] rage_on_spell_bar` for the capture
+    #[arg(long, value_name = "BOOL", requires = "screenshot")]
+    pub(crate) rage_on_spell_bar: Option<bool>,
     /// With --screenshot: `[enhancements] smooth_position` for the capture
     #[arg(long, value_name = "BOOL", requires = "screenshot")]
     pub(crate) smooth_position: Option<bool>,

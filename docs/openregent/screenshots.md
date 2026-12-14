@@ -41,6 +41,7 @@ Aids for panels:
 | `--warm <frames>` | Plays that many frames first (with `--bot`, its presses) |
 | `--select CODE[:N]` | Selects the Nth piece of a descriptor; none: an error naming it and the pieces shown, exit 1 (`a_select_missing_names_its_code`) |
 | `--page` | Opens a page under the selection |
+| `--rage-on-spell-bar true` | The Rage of Krolm's button on the spell bar (off in a shot) |
 | `--spells-closed true` | Shuts the spell bar (open at a new game) |
 | `--zoom <z>` | Draws at that zoom, smooth zoom on |
 | `--dialog options\|goals\|settings` | Opens `AP36`, `AP88` or the settings editor over the game |

@@ -17,13 +17,13 @@ use regent_core::data::text::Text;
 use regent_core::sim::game::orders::{self as sends, cast_now};
 use regent_core::sim::world::{
     World,
-    guild::rage::{KROLM_TEMPLE, Rage},
+    guild::rage::{KROLM_TEMPLE, KROLM_TEMPLE_FIRST, Rage},
     offer::{Aim, SPELLS, SpellOffer},
 };
 use regent_core::view::menu::{Hover, Layout, Press, ShownControl, State, Tick, drawn_slot};
 use regent_core::view::panel::day::Day;
 use regent_core::view::panel::spell_bar::{ABODE_ICONS, Button, RAGE_ICON, RESTING_BAR};
-use regent_core::view::panel::tip;
+use regent_core::view::panel::tip::{self, Spell};
 use regent_draw::data::Corpus;
 
 use super::canvas::{Align, Canvas, WHITE};
@@ -711,40 +711,117 @@ pub fn temples(buttons: &[Button]) -> Vec<[u8; 3]> {
         .collect()
 }
 
-/// The temple whose Rage the spell bar offers after its spells: `local`'s
-/// built Temple to Krolm, under `[enhancements] rage_on_spell_bar`.
-#[must_use]
-pub fn rage_temple(enhancements: &Enhancements, world: &World, local: u32) -> Option<u32> {
-    enhancements
-        .rage_on_spell_bar
-        .then(|| world.rage_temple(local))
-        .flatten()
+/// Where the spell bar stands on the Rage of Krolm, under
+/// `[enhancements] rage_on_spell_bar`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    /// Setting off: no button.
+    Off,
+    /// A button without its temple: disabled, as a spell whose building
+    /// is missing.
+    Missing,
+    /// A button for `local`'s built Temple to Krolm.
+    Built(u32),
+}
+
+impl Slot {
+    /// `local`'s: its built temple, where `enhancements` offer the button.
+    #[must_use]
+    pub fn of(enhancements: &Enhancements, world: &World, local: u32) -> Slot {
+        Slot::from_temple(enhancements.rage_on_spell_bar, world.rage_temple(local))
+    }
+
+    /// The slot of a button `on` or not, the temple built or none.
+    #[must_use]
+    pub const fn from_temple(on: bool, temple: Option<u32>) -> Slot {
+        match (on, temple) {
+            (false, _) => Slot::Off,
+            (true, None) => Slot::Missing,
+            (true, Some(id)) => Slot::Built(id),
+        }
+    }
+
+    /// Whether the bar holds the button.
+    #[must_use]
+    pub const fn placed(self) -> bool {
+        !matches!(self, Slot::Off)
+    }
+
+    /// Enabled with a temple, as a spell with its building.
+    #[must_use]
+    pub const fn able(self) -> Able {
+        match self {
+            Slot::Built(_) => Able::Enabled,
+            Slot::Off | Slot::Missing => Able::Disabled,
+        }
+    }
 }
 
 /// The spell bar's groups: each button's temple, then the Rage's where
-/// `rage` names a temple.
+/// `rage` places it, built or not.
 #[must_use]
-pub fn groups(buttons: &[Button], rage: Option<u32>) -> Vec<[u8; 3]> {
+pub fn groups(buttons: &[Button], rage: Slot) -> Vec<[u8; 3]> {
     let mut groups = temples(buttons);
 
-    groups.extend(rage.map(|_| KROLM_TEMPLE));
+    groups.extend(rage.placed().then_some(KROLM_TEMPLE));
     groups
 }
 
-/// The Rage of Krolm of `temple` in the spell bar's `cell`, an enhancement
+/// The Rage of Krolm of `slot` in the spell bar's `cell`, an enhancement
 /// (`[enhancements] rage_on_spell_bar`): as its panel offers it
 /// (`panel::upper::guild::rage`). Ready, lit while the crown has a hero;
 /// a press sends what `orders::rage` says, its price and the Rage or
 /// `GMTX` 36. Running, unlit, darkened from the top by the share left.
+/// Without a temple, grey and silent as a spell whose building is
+/// missing, its tip saying which.
 ///
 /// ```text
-///  ready    running, 1/4 gone
-///  ┌────┐   ┌────┐
-///  │fist│   │████│  3/4 left
-///  │    │   │████│
-///  └────┘   └────┘
+///  ready    running, 1/4 gone    no temple
+///  ┌────┐   ┌────┐               ┌────┐
+///  │fist│   │████│  3/4 left     │grey│
+///  │    │   │████│               │    │
+///  └────┘   └────┘               └────┘
 /// ```
 pub fn rage(
+    canvas: &mut Canvas<'_>,
+    cell: Rect,
+    (game, slot): (&Game<'_>, Slot),
+    orders: &mut orders::Panel,
+) {
+    match slot {
+        Slot::Built(temple) => built(canvas, cell, (game, temple), orders),
+        Slot::Missing => missing(canvas, cell, game, orders),
+        Slot::Off => {}
+    }
+}
+
+/// The Rage without a temple: a spell button without its building. Its
+/// tip is the spell tip's: the name, then "Unavailable: requires" the
+/// Temple to Krolm (`GMTX` 181).
+fn missing(canvas: &mut Canvas<'_>, cell: Rect, game: &Game<'_>, orders: &mut orders::Panel) {
+    let text = &game.corpus.text;
+    let name = text.gmtx(RAGE_NAME).map_or_default(String::from);
+    let pic = Pic::of(RAGE_ICON.0, RAGE_ICON.1);
+    let response = canvas.press(cell, ("rage", "missing"));
+    let (_, hover, press) = sheet::look(&response, Tick::Clear);
+    let able = Slot::Missing.able();
+    let (shown, tone) = look(1, able, (hover, press));
+
+    sheet::sound_of(&response, None, able);
+    canvas.picture(pic.slot(shown), tone, cell.min);
+
+    // Made only under the pointer, the one place it shows.
+    let tip = response.hovered().then(|| {
+        let building = orders.title(game.corpus, KROLM_BUILDING);
+
+        tip::spell(text, &name, Spell::Needs(&building))
+    });
+
+    Canvas::tip(&response, tip.as_deref());
+}
+
+/// The Rage of `temple`, built.
+fn built(
     canvas: &mut Canvas<'_>,
     cell: Rect,
     (game, temple): (&Game<'_>, u32),
@@ -791,6 +868,10 @@ pub fn rage(
         None => {}
     }
 }
+
+/// The Temple to Krolm at its first stage, named by the missing Rage's
+/// tip.
+const KROLM_BUILDING: FourCc = FourCc(KROLM_TEMPLE_FIRST);
 
 /// `GMTX` 167, "Rage of Krolm": its heroes' effect's title.
 const RAGE_NAME: usize = 167;
@@ -1003,6 +1084,29 @@ fn spans(length: f32, side: f32) -> Vec<(f32, f32, f32)> {
 mod tests {
     use super::*;
 
+    /// With the setting on the Rage has its place on the bar, a temple or
+    /// not; off, none. Built or lost, the bar holds the same buttons.
+    #[test]
+    fn the_rage_keeps_its_place_with_or_without_a_temple() {
+        let none: [Button; 0] = [];
+
+        assert_eq!(groups(&none, Slot::from_temple(true, None)), [KROLM_TEMPLE]);
+        assert_eq!(
+            groups(&none, Slot::from_temple(true, Some(7))),
+            [KROLM_TEMPLE]
+        );
+        assert_eq!(groups(&none, Slot::from_temple(false, Some(7))).len(), 0);
+        assert_eq!(groups(&none, Slot::from_temple(false, None)).len(), 0);
+    }
+
+    /// Without its temple the Rage is a spell whose building is missing:
+    /// disabled, so silent and sending nothing; with one, enabled.
+    #[test]
+    fn the_rage_without_a_temple_is_disabled() {
+        assert_eq!(Slot::from_temple(true, None).able(), Able::Disabled);
+        assert_eq!(Slot::from_temple(true, Some(7)).able(), Able::Enabled);
+    }
+
     /// A repeat covers whole window pixels at any scale, so the next starts
     /// where it ends and no seam shows where they meet (the bottom bar's
     /// 278 pixel picture at 1.415 was 393.4 pixels, and one in three
@@ -1136,7 +1240,7 @@ mod tests {
         use regent_core::view::panel::spell_bar::shown;
 
         let wide = |buttons: &[Button]| {
-            let groups = groups(buttons, None);
+            let groups = groups(buttons, Slot::Off);
 
             crate::ui::layout::spell_grid(&groups, 2000.0, 1.0)
         };
