@@ -2810,7 +2810,7 @@ mod tests {
     }
 
     /// The quest map under a pointer: one open quest, its frame's left
-    /// bar; the window [`DESK`]'s size.
+    /// bar; the window [`DESK`]'s size unless set.
     ///
     /// ```text
     ///  +--+-----------------+
@@ -2825,6 +2825,7 @@ mod tests {
         shared: service::Art,
         view: View,
         quests: Vec<Offered>,
+        window: Vec2,
     }
 
     const DESK: Vec2 = vec2(1398.0, 1200.0);
@@ -2907,6 +2908,7 @@ mod tests {
                     title: String::new(),
                     origin: crate::game::load::Origin::Install,
                 }],
+                window: DESK,
             };
 
             desk.pass(vec![]);
@@ -2916,7 +2918,7 @@ mod tests {
         fn pass(&mut self, events: Vec<egui::Event>) -> Gave {
             let input = egui::RawInput {
                 events,
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, DESK)),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.window)),
                 ..egui::RawInput::default()
             };
             let mut press = None;
@@ -2969,6 +2971,47 @@ mod tests {
 
             ([down, up], self.at() - start)
         }
+    }
+
+    /// A window whose fit puts its top edge a hair above the frame.
+    const HAIR: Vec2 = vec2(1512.0, 982.0);
+    const TOP: Pos2 = pos2(756.0, 0.0);
+
+    /// [`Desk`] on [`HAIR`], the pointer at [`TOP`] next.
+    fn hair() -> Desk {
+        let (page, size) = fit::spread(Rect::from_min_size(Pos2::ZERO, HAIR));
+        let mut desk = Desk::new(LeftDrag::Nothing);
+
+        assert!(!Rect::from_min_size(Pos2::ZERO, size).contains(page.back(TOP)));
+        desk.window = HAIR;
+        desk.pass(vec![]);
+        desk
+    }
+
+    #[test]
+    fn the_windows_exact_top_edge_scrolls_the_quest_map() {
+        let mut desk = hair();
+        let start = desk.at();
+
+        desk.pass(vec![egui::Event::PointerMoved(TOP)]);
+        assert!(desk.at().y > start.y, "{start} to {}", desk.at());
+    }
+
+    #[test]
+    fn the_wheel_zooms_the_quest_map_at_the_windows_exact_top_edge() {
+        let mut desk = hair();
+        let start = desk.view.rung.zoom;
+
+        desk.pass(vec![
+            egui::Event::PointerMoved(TOP),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: vec2(0.0, 1.0),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        assert!(desk.view.rung.zoom > start, "{:?}", desk.view.rung.zoom);
     }
 
     /// Dragging on, a left drag moves the map from a quest or off one,
