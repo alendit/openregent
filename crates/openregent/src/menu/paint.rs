@@ -2148,12 +2148,13 @@ fn scrolled(
 
     #[allow(clippy::cast_precision_loss, reason = "a margin's pixels")]
     let margin = quest_map::EDGE as f32;
-    // A left drag up to the frame's edge is not pushed back by it.
+    let drag = pointer.and_then(|_| dragged(ctx, response, grab));
+    // A drag up to the frame's edge is not pushed back by it.
     let push = pointer
-        .filter(|_| grab == Grab::Free)
+        .filter(|_| drag.is_none())
         .map_or(Vec2::ZERO, |p| fit::push(p, frame, margin));
     let edge = push * SCROLL_SPEED * ctx.input(|i| i.stable_dt);
-    let drag = pointer.map_or(Vec2::ZERO, |_| dragged(ctx, response, grab) / fit.scale);
+    let drag = drag.unwrap_or(Vec2::ZERO) / fit.scale;
     let lens = Lens {
         at: zoomed.at + edge + drag,
         ..zoomed
@@ -2206,18 +2207,15 @@ fn grabbed(
 
 /// How far the pointer panned the map this pass, window points: a middle
 /// drag, or a left one with Shift, as in play (`stage::pan`); a left one
-/// alone where it holds the map (`grab`).
-fn dragged(ctx: &egui::Context, response: &egui::Response, grab: Grab) -> Vec2 {
+/// alone where it holds the map (`grab`). `None`: no drag pans; held
+/// still, one is zero.
+fn dragged(ctx: &egui::Context, response: &egui::Response, grab: Grab) -> Option<Vec2> {
     let shift = ctx.input(|i| i.modifiers.shift);
     let panning = grab == Grab::Held
         || response.dragged_by(egui::PointerButton::Middle)
         || (shift && response.dragged_by(egui::PointerButton::Primary));
 
-    if panning {
-        response.drag_delta()
-    } else {
-        Vec2::ZERO
-    }
+    panning.then(|| response.drag_delta())
 }
 
 /// The title bar for `quest`: its round icon, and `bar`'s title and line
@@ -3033,6 +3031,47 @@ mod tests {
         let mut desk = Desk::new(LeftDrag::Pans);
 
         assert_eq!(desk.drag(BAR, by), (silent, Vec2::ZERO));
+    }
+
+    /// Whichever drag pans the map, the window's edge leaves it be until
+    /// the button is let go.
+    #[test]
+    fn the_windows_edge_scrolls_nothing_while_a_drag_pans() {
+        use egui::{Modifiers, PointerButton};
+
+        let edge = pos2(2.0, 600.0);
+        let pans = [
+            (LeftDrag::Pans, PointerButton::Primary, Modifiers::NONE),
+            (LeftDrag::Nothing, PointerButton::Primary, Modifiers::SHIFT),
+            (LeftDrag::Nothing, PointerButton::Middle, Modifiers::NONE),
+        ];
+
+        for (left, button, modifiers) in pans {
+            let mut desk = Desk::new(left);
+            let (_, from) = desk.spots();
+            let turn = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers,
+            };
+
+            desk.pass(vec![
+                egui::Event::ModifiersChanged(modifiers),
+                egui::Event::PointerMoved(from),
+            ]);
+            desk.pass(vec![turn(from, true)]);
+            desk.pass(vec![egui::Event::PointerMoved(edge)]);
+
+            let held = desk.at();
+
+            desk.pass(vec![]);
+            assert_eq!(desk.at(), held, "{button:?}, {modifiers:?}");
+
+            desk.pass(vec![turn(edge, false)]);
+            desk.pass(vec![]);
+            assert!(desk.at().x > held.x, "{button:?}, {modifiers:?}");
+        }
     }
 
     /// Dragging on, a quest clicks as it opens, on release; off, on the
