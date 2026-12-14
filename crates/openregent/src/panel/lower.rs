@@ -1389,19 +1389,12 @@ fn build(
                 .collect()
         })
         .clone();
-    let area = layout
-        .control(id::BUILD_LIST)
-        .and_then(sheet::rect)
-        .unwrap_or(Rect::ZERO);
+    let listed = layout.control(id::BUILD_LIST);
+    let area = listed.and_then(sheet::rect).unwrap_or(Rect::ZERO);
     let bar = layout.control(id::BUILD_SCROLL).and_then(sheet::rect);
 
-    if let Some(n) = list(
-        canvas,
-        panels,
-        (area, bar, layout.control(id::BUILD_LIST)),
-        &rows,
-        ROW,
-    ) && let Some((_, offer)) = offers.get(n)
+    if let Some(n) = list(canvas, panels, (area, bar, listed), &rows, ROW)
+        && let Some((_, offer)) = offers.get(n)
     {
         let (ms, at) = canvas.ui.ctx().input(|i| {
             let at = i.pointer.interact_pos().unwrap_or_default();

@@ -196,8 +196,7 @@ anywhere in it, a greyed row too. The map and the minimap are of the text box
 class, so silent; so is a text box, a scroll bar and a combo box. Hot keys
 click nothing. **Inferred**: a press in an empty part of a list box clicks as
 a row's does; the housed icon is pressable by its owner alone (as openregent
-draws it). openregent's Rage on the spell bar (an enhancement, no original control)
-stays silent.
+draws it).
 Tests: `a_button_clicks_five_a_check_four_a_list_seven_a_scroll_bar_none`,
 `every_click_is_a_shipped_wave`, `every_front_end_press_clicks_five`.
 `soundfx.cam`'s `OS01`–`OS10` ("OS Map", "OS Horn", "OS Candles"…), the

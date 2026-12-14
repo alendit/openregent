@@ -500,6 +500,7 @@ pub enum Surrendered {
 /// The click a press going down on a panel's control made this frame
 /// (`menu::arm`), last in the frame's passes, so none is left to play in
 /// the menus.
+#[allow(clippy::needless_pass_by_value, reason = "a Bevy system")]
 pub fn heard(
     mut contexts: bevy_egui::EguiContexts,
     art: Res<crate::menu::Art>,

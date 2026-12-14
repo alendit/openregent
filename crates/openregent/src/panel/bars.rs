@@ -629,7 +629,11 @@ pub fn rage(
 
     match game.world.rage(game.program, game.local, temple) {
         Some(Rage::Ready(b)) => {
-            let (slot, tone) = look(1, Able::of(b.ready), (hover, press));
+            let able = Able::of(b.ready);
+            let (slot, tone) = look(1, able, (hover, press));
+
+            // No control of its own: it clicks as the spells beside it do.
+            sheet::sound_of(&response, None, able);
 
             let said = tip::appended(text, &name, tip::line::PRICE, &[b.price.into()]);
 

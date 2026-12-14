@@ -6,10 +6,11 @@ mod common;
 use regent_core::content::dataset::Datasets;
 use regent_core::data::catalogue::{Catalogue, Library};
 use regent_core::data::fourcc::FourCc;
+use regent_core::data::smnu::PASSIVE;
 use regent_core::data::text::Text;
 use regent_core::sim::world::{offer::SPELLS, spell::cast::ABODE};
 use regent_core::view::Sprite;
-use regent_core::view::menu::{self, Release};
+use regent_core::view::menu::{self, Release, music};
 use regent_core::view::panel::spell_bar::{
     self, ABODE_ICONS, BASE_BUTTONS, BUTTONS, ICONS, LIT_FRAME, RAGE_ICON, SQUEEZED, on_frame,
 };
@@ -90,6 +91,30 @@ fn the_buttons_run_in_each_datasets_bar_order() {
         ids(bar(&expansion.catalogue().expect("an index"))),
         controls(&BUTTONS)
     );
+}
+
+/// Every spell button takes a press and clicks `CK05`, in both datasets:
+/// the click openregent's Rage button borrows.
+#[test]
+#[cfg_attr(not(feature = "install"), ignore = "needs the game's install")]
+fn every_spell_button_clicks_five() {
+    for (sets, release) in [
+        (Datasets::Base, Release::Base),
+        (Datasets::Expansion, Release::Expansion),
+    ] {
+        let catalogue = library(sets).catalogue().expect("an index");
+        let text = Text::build(&catalogue);
+        let layout = menu::layout(&catalogue, &text, BAR)
+            .expect("the bar ships")
+            .expect("it parses");
+
+        for b in spell_bar::shown(release) {
+            let c = layout.control(b.control).expect("a spell's control");
+
+            assert_eq!(c.flags & PASSIVE, 0, "{}", b.control);
+            assert_eq!(music::click(c.kind), Some(music::PRESS), "{}", b.control);
+        }
+    }
 }
 
 /// The base spells' full-size icons are their base bar's art; the
