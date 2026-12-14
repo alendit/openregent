@@ -578,6 +578,7 @@ pub fn settings(zoom: Option<f32>, camera: Option<Camera>) -> Settings {
     settings.enhancements.side_ring = false;
     settings.enhancements.speed_keys = false;
     settings.enhancements.smooth_arrows = false;
+    settings.ui.map_drag = false;
     settings.enhancements.message_links = false;
     settings.enhancements.rage_on_spell_bar = false;
     settings.enhancements.smooth_position = false;

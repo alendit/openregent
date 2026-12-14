@@ -434,6 +434,11 @@ the map at its own size, scrolled by wheel and edges.
   edges scroll (`eight_pixels_from_the_frames_edges_push_the_map`). The
   map always covers the inside of the bars
   (`the_map_stops_at_the_frames_edges`).
+- With `[ui] map_drag`, a left drag pans too, begun anywhere but
+  on the frame (`a_left_drag_moves_the_map_from_anywhere_on_it`). While it
+  holds the map, nothing lights and the edges do not scroll. A quest or the
+  jewel then clicks on release, not on the press
+  (`a_quest_clicks_on_release_where_a_drag_moves_the_map`).
 - Hit regions, lit pictures and marks follow. The jewel lies on the map,
   so it zooms with it. `--zoom` with `--menu map:KEY` opens at that zoom
   about the quest.

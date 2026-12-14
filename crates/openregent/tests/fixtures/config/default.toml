@@ -7,6 +7,7 @@ scroll_speed = 32
 window = "windowed"
 player_list = "details"
 wasd_scroll = false
+map_drag = true
 
 [audio]
 effects = 1.0

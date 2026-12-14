@@ -1486,6 +1486,7 @@ mod tests {
                 "key ui.scroll_speed",
                 "key ui.names",
                 "key ui.wasd_scroll",
+                "key ui.map_drag",
             ]
         );
 
@@ -1531,7 +1532,7 @@ mod tests {
     }
 
     /// Each key, its hint and its choices.
-    const HINTS: [(&str, &str, &str); 35] = [
+    const HINTS: [(&str, &str, &str); 36] = [
         (
             "game.autosave",
             "Default: Every 5 days",
@@ -1611,6 +1612,7 @@ mod tests {
             "Default: Windowed",
             "Windowed,Full screen,Exclusive full screen",
         ),
+        ("ui.map_drag", "Default: On", ""),
     ];
 
     /// Each key's hint, and its choices where it has a list.

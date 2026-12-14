@@ -101,6 +101,14 @@ pub struct Ui {
         about = "W, A, S and D scroll the map as the arrow keys do. Hot keys on those letters, such as upgrades, no longer work."
     )]
     pub wasd_scroll: bool,
+    /// This game's.
+    #[setting(
+        name = "Drag the quest map",
+        about = "Dragging with the left mouse button moves the quest map. A quest's click sounds when you let go of the button, not when you press it.",
+        default = true,
+        last
+    )]
+    pub map_drag: bool,
 }
 
 /// How the window shows (`window`).

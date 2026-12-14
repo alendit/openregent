@@ -33,7 +33,7 @@ pub struct Draft {
     /// As opened: Cancel's.
     opened: Settings,
     now: Settings,
-    /// Every key, sorted by its shown name.
+    /// Every key, sorted by its place, then its shown name.
     keys: Vec<Key>,
     /// Why the settings did not save.
     error: Option<String>,
@@ -48,7 +48,7 @@ impl Draft {
 
         now.visit_mut(&mut Clamp);
         now.visit(&mut keys);
-        keys.0.sort_by_key(|k| k.meta.name);
+        keys.0.sort_by_key(|k| (k.meta.place, k.meta.name));
 
         Draft {
             opened: settings.clone(),
@@ -58,7 +58,7 @@ impl Draft {
         }
     }
 
-    /// The keys, sorted by their shown names.
+    /// The keys, sorted by their places, then their shown names.
     #[must_use]
     pub fn keys(&self) -> &[Key] {
         &self.keys

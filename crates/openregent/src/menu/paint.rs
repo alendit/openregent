@@ -53,6 +53,7 @@ use super::cut::{self, Across, Flip, MESSAGE_BAND, Strip};
 use super::fit::{self, Fit, Lens};
 use super::font::{self, spans};
 use super::page::{Button, Page, Press};
+use crate::files::config::Settings;
 use crate::game::load::Offered;
 use crate::ui::scroll;
 use regent_core::sim::mapgen::preset::Preset;
@@ -147,6 +148,36 @@ pub struct View {
     /// The page's video frame, set each pass: a briefing's, drawn in its
     /// porthole.
     pub(super) video: Option<crate::video::Frame>,
+    /// What a left drag does on the quest map, set each pass.
+    pub(super) left_drag: LeftDrag,
+}
+
+/// What a left drag without Shift does on the quest map
+/// (`[ui] map_drag`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum LeftDrag {
+    #[default]
+    Nothing,
+    /// Moves the map; a quest then clicks on release, as its press may
+    /// begin a drag.
+    Pans,
+}
+
+impl LeftDrag {
+    pub(super) const fn of(settings: &Settings) -> LeftDrag {
+        if settings.ui.map_drag {
+            LeftDrag::Pans
+        } else {
+            LeftDrag::Nothing
+        }
+    }
+}
+
+/// Whether a left drag holds the map ([`LeftDrag::Pans`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Grab {
+    Free,
+    Held,
 }
 
 impl View {
@@ -309,10 +340,16 @@ const CLICK: &str = "menu click";
 /// A press going down on an enabled control of class `kind`: its click
 /// (`menu::music::click`), heard once a pass ([`click`]).
 pub(crate) fn arm(response: &egui::Response, kind: Option<Kind>) {
-    let ctx = &response.ctx;
-    let down = response.hovered() && ctx.input(|i| i.pointer.primary_pressed());
+    let down = response.hovered() && response.ctx.input(|i| i.pointer.primary_pressed());
 
-    if let Some(click) = music::click(kind).filter(|_| down) {
+    if down {
+        sound(&response.ctx, kind);
+    }
+}
+
+/// The click of a control of class `kind`, left for [`click`].
+fn sound(ctx: &egui::Context, kind: Option<Kind>) {
+    if let Some(click) = music::click(kind) {
         ctx.data_mut(|d| d.insert_temp(egui::Id::new(CLICK), Some(click)));
     }
 }
@@ -1765,10 +1802,6 @@ fn map(
     );
     let page = canvas.fit;
 
-    let focus = view.hover.and_then(|q| book.quests[q].slot);
-    let lens = scrolled(ctx, (page, pointer), (map, &response, focus), view);
-
-    // What is under the pointer: a quest or the jewel, not a frame piece.
     let pieces: Vec<&quest_map::Placed> = map
         .pieces
         .iter()
@@ -1776,7 +1809,14 @@ fn map(
         .map(|(_, piece)| piece)
         .collect();
     let covered = |p: Pos2| pieces.iter().any(|piece| fit::rect(piece.rect).contains(p));
-    let open = pointer.filter(|p| frame.contains(*p) && !covered(*p));
+    let grab = grabbed(ctx, &response, view.left_drag, |p| covered(page.back(p)));
+
+    let focus = view.hover.and_then(|q| book.quests[q].slot);
+    let lens = scrolled(ctx, (page, pointer), (map, &response, focus), (view, grab));
+
+    // What is under the pointer: a quest or the jewel, not a frame piece;
+    // nothing while a left drag holds the map.
+    let open = pointer.filter(|p| grab == Grab::Free && frame.contains(*p) && !covered(*p));
     // The pointer on the map, map pixels.
     let aim = open.map(|p| lens.back(p));
     let quest_of = |slot: usize| book.quests.iter().position(|q| q.slot == Some(slot));
@@ -1843,6 +1883,7 @@ fn map(
         .map(|(at, size)| Rect::from_min_size(at, size));
     let on_jewel = aim.zip(jewel).is_some_and(|(m, j)| j.contains(m));
     let control = match pointer {
+        Some(_) if grab == Grab::Held => None,
         Some(p) => compass_under(&map.layout, p).or(on_jewel.then_some(quest_map::DOWNLOAD)),
         None => view.pin,
     };
@@ -1943,7 +1984,13 @@ fn map(
         .or(on_jewel.then_some(quest_map::DOWNLOAD));
 
     if let Some(id) = target.filter(|_| live == Live::Yes) {
-        arm(&response, map.layout.control(id).and_then(|c| c.kind));
+        let kind = map.layout.control(id).and_then(|c| c.kind);
+
+        match view.left_drag {
+            LeftDrag::Nothing => arm(&response, kind),
+            LeftDrag::Pans if clicked => sound(ctx, kind),
+            LeftDrag::Pans => {}
+        }
     }
 
     pressed
@@ -2060,7 +2107,7 @@ fn scrolled(
     ctx: &egui::Context,
     (fit, pointer): (Fit, Option<Pos2>),
     (map, response, focus): (&art::Map, &egui::Response, Option<usize>),
-    view: &mut View,
+    (view, grab): (&mut View, Grab),
 ) -> Lens {
     let frame = Rect::from_min_size(Pos2::ZERO, map.frame);
     // The painted map inside the bars (`fit::inside`).
@@ -2097,9 +2144,12 @@ fn scrolled(
 
     #[allow(clippy::cast_precision_loss, reason = "a margin's pixels")]
     let margin = quest_map::EDGE as f32;
-    let push = pointer.map_or(Vec2::ZERO, |p| fit::push(p, frame, margin));
+    // A left drag up to the frame's edge is not pushed back by it.
+    let push = pointer
+        .filter(|_| grab == Grab::Free)
+        .map_or(Vec2::ZERO, |p| fit::push(p, frame, margin));
     let edge = push * SCROLL_SPEED * ctx.input(|i| i.stable_dt);
-    let drag = pointer.map_or(Vec2::ZERO, |_| dragged(ctx, response) / fit.scale);
+    let drag = pointer.map_or(Vec2::ZERO, |_| dragged(ctx, response, grab) / fit.scale);
     let lens = Lens {
         at: zoomed.at + edge + drag,
         ..zoomed
@@ -2133,11 +2183,30 @@ pub(super) fn notches(ctx: &egui::Context) -> f32 {
     })
 }
 
+/// Whether a left drag holds the map: on, and begun on the map, not on
+/// the frame (`framed`, at a window point).
+fn grabbed(
+    ctx: &egui::Context,
+    response: &egui::Response,
+    left: LeftDrag,
+    framed: impl Fn(Pos2) -> bool,
+) -> Grab {
+    let held = left == LeftDrag::Pans
+        && response.dragged_by(egui::PointerButton::Primary)
+        && ctx
+            .input(|i| i.pointer.press_origin())
+            .is_some_and(|p| !framed(p));
+
+    if held { Grab::Held } else { Grab::Free }
+}
+
 /// How far the pointer panned the map this pass, window points: a middle
-/// drag, or a left one with Shift, as in play (`stage::pan`).
-fn dragged(ctx: &egui::Context, response: &egui::Response) -> Vec2 {
+/// drag, or a left one with Shift, as in play (`stage::pan`); a left one
+/// alone where it holds the map (`grab`).
+fn dragged(ctx: &egui::Context, response: &egui::Response, grab: Grab) -> Vec2 {
     let shift = ctx.input(|i| i.modifiers.shift);
-    let panning = response.dragged_by(egui::PointerButton::Middle)
+    let panning = grab == Grab::Held
+        || response.dragged_by(egui::PointerButton::Middle)
         || (shift && response.dragged_by(egui::PointerButton::Primary));
 
     if panning {
@@ -2734,6 +2803,212 @@ mod tests {
         }
 
         assert!((moved + 0.1).abs() < f32::EPSILON);
+    }
+
+    /// The quest map under a pointer: one open quest, its frame's left
+    /// bar; the window [`DESK`]'s size.
+    ///
+    /// ```text
+    ///  +--+-----------------+
+    ///  |##|      +--+       |   ## the bar
+    ///  |##|      |QU|  .    |   .  off it
+    ///  |##|      +--+       |
+    ///  +--+-----------------+
+    /// ```
+    struct Desk {
+        ctx: egui::Context,
+        art: Art,
+        shared: service::Art,
+        view: View,
+        quests: Vec<Offered>,
+    }
+
+    const DESK: Vec2 = vec2(1398.0, 1200.0);
+    /// On the bar, past the edge that scrolls (`quest_map::EDGE`).
+    const BAR: Pos2 = pos2(20.0, 600.0);
+
+    /// What a pass gave: the press, and the click sound it left.
+    type Gave = (Option<Press>, Option<FourCc>);
+
+    impl Desk {
+        fn new(left_drag: LeftDrag) -> Desk {
+            let at = |x, y, width, height| smnu::Rect {
+                x,
+                y,
+                width,
+                height,
+            };
+            let placed = |rect| quest_map::Placed {
+                art: None,
+                rect,
+                flags: 0,
+            };
+            let hit = at(600, 700, 100, 100);
+            let text = r#"<Quest id="{36305551-0000-0000-0000-000000000000}">
+                <Name>DAY_OF_RECKONING</Name><Template>day_reckoning.q</Template>"#;
+            let quest =
+                regent_core::content::quest::Quest::parse(text, std::path::Path::new("Quests"))
+                    .expect("quest");
+            let mut art = Art::default();
+
+            art.book.map = Some(art::Map {
+                layout: Layout {
+                    id: FourCc(*b"APdb"),
+                    panel: ShownControl::default(),
+                    centred: true,
+                    style: None,
+                    controls: vec![ShownControl {
+                        id: Some(quest_map::HIT),
+                        kind: Some(Kind::Button),
+                        rect: Some(hit),
+                        ..ShownControl::default()
+                    }],
+                },
+                sites: vec![quest_map::Site {
+                    slot: 0,
+                    quest: quest.key,
+                    hit: placed(hit),
+                    lit: None,
+                    star: None,
+                    cloud: None,
+                }],
+                pieces: vec![(*FRAME.start(), placed(at(0, 0, 23, 1200)))],
+                frame: DESK,
+                size: vec2(1398.0, 1611.0),
+                label: None,
+            });
+            art.book.quests = vec![Quest {
+                source: Pack::Base,
+                slot: Some(0),
+                icon: None,
+                zoom: None,
+                segue: None,
+            }];
+
+            let mut desk = Desk {
+                ctx: crate::ui::typeface::context(),
+                art,
+                shared: service::Art::default(),
+                view: View {
+                    left_drag,
+                    // Zoomed in, so the map has room to move each way.
+                    rung: fit::Rung {
+                        zoom: Some(2.0),
+                        ..fit::Rung::default()
+                    },
+                    ..View::default()
+                },
+                quests: vec![Offered {
+                    quest,
+                    title: String::new(),
+                    origin: crate::game::load::Origin::Install,
+                }],
+            };
+
+            desk.pass(vec![]);
+            desk
+        }
+
+        fn pass(&mut self, events: Vec<egui::Event>) -> Gave {
+            let input = egui::RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, DESK)),
+                ..egui::RawInput::default()
+            };
+            let mut press = None;
+            let mut output = self.ctx.clone().run_ui(input, |ui| {
+                press = map(
+                    ui.ctx(),
+                    (&mut self.art, &mut self.shared, &mut self.view),
+                    (&self.quests, &Progress::default()),
+                    Live::Yes,
+                );
+            });
+
+            output.textures_delta.clear();
+            (press, click(&self.ctx))
+        }
+
+        /// The map's place.
+        fn at(&self) -> Pos2 {
+            self.view.scroll.expect("drawn")
+        }
+
+        /// The quest's middle, and a point off it, on the window.
+        fn spots(&self) -> (Pos2, Pos2) {
+            let page = fit::spread(Rect::from_min_size(Pos2::ZERO, DESK)).0;
+            let quest = page.point(self.at() + vec2(650.0, 750.0) * 2.0);
+
+            (quest, quest + vec2(250.0, 0.0))
+        }
+
+        /// The left button pressed at `from`, moved by `by`, let go: what
+        /// the press and the release gave, and how far the map went.
+        fn drag(&mut self, from: Pos2, by: Vec2) -> ([Gave; 2], Vec2) {
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let start = self.at();
+
+            self.pass(vec![egui::Event::PointerMoved(from)]);
+
+            let down = self.pass(vec![button(from, true)]);
+
+            if by != Vec2::ZERO {
+                self.pass(vec![egui::Event::PointerMoved(from + by)]);
+            }
+
+            let up = self.pass(vec![button(from + by, false)]);
+
+            ([down, up], self.at() - start)
+        }
+    }
+
+    /// Dragging on, a left drag moves the map from a quest or off one,
+    /// opening and sounding nothing; from the frame it does nothing.
+    #[test]
+    fn a_left_drag_moves_the_map_from_anywhere_on_it() {
+        let by = vec2(40.0, -30.0);
+        let silent = [(None, None); 2];
+        let scale = fit::spread(Rect::from_min_size(Pos2::ZERO, DESK)).0.scale;
+        let (quest, blank) = Desk::new(LeftDrag::Pans).spots();
+
+        for from in [quest, blank] {
+            let (gave, moved) = Desk::new(LeftDrag::Pans).drag(from, by);
+
+            assert_eq!(gave, silent);
+            assert!((moved - by / scale).length() < 0.01, "{moved}");
+        }
+
+        let mut desk = Desk::new(LeftDrag::Pans);
+
+        assert_eq!(desk.drag(BAR, by), (silent, Vec2::ZERO));
+    }
+
+    /// Dragging on, a quest clicks as it opens, on release; off, on the
+    /// press, as the original, and a left drag moves nothing.
+    #[test]
+    fn a_quest_clicks_on_release_where_a_drag_moves_the_map() {
+        let (open, wave) = (Some(Press::Quest(0)), Some(music::PRESS));
+        let mut on = Desk::new(LeftDrag::Pans);
+        let mut off = Desk::new(LeftDrag::Nothing);
+        let (quest, _) = on.spots();
+
+        assert_eq!(
+            on.drag(quest, Vec2::ZERO),
+            ([(None, None), (open, wave)], Vec2::ZERO)
+        );
+        assert_eq!(
+            off.drag(quest, Vec2::ZERO),
+            ([(None, wave), (open, None)], Vec2::ZERO)
+        );
+
+        let mut off = Desk::new(LeftDrag::Nothing);
+
+        assert_eq!(off.drag(quest, vec2(40.0, 0.0)).1, Vec2::ZERO);
     }
 
     /// `AP11`'s three buttons with their keys, as `menu.rs` tests them.

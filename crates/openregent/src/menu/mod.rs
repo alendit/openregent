@@ -1236,6 +1236,7 @@ fn show(
                 || (lan::ours(f.menu.page) && lan::busy(ctx));
 
             f.menu.view.video = f.video.playing().and_then(crate::video::Playing::frame);
+            f.menu.view.left_drag = paint::LeftDrag::of(&settings);
 
             let drawn = paint::page(
                 ctx,

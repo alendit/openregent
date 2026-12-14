@@ -13,6 +13,7 @@ main_menu = "base"
 intro = "on"
 player_list = "details"
 wasd_scroll = false
+map_drag = true
 
 [audio]
 # quieter
