@@ -350,6 +350,10 @@ fn menus(
         .mode
         .side_ring
         .unwrap_or(settings.enhancements.side_ring);
+    settings.enhancements.rage_on_spell_bar = cli
+        .mode
+        .rage_on_spell_bar
+        .unwrap_or(settings.enhancements.rage_on_spell_bar);
     settings.enhancements.smooth_position = cli
         .mode
         .smooth_position

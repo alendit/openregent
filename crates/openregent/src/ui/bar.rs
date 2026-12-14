@@ -67,7 +67,7 @@ pub fn bar(
 ) -> Result {
     let frame = Frame::of(egui::vec2(window.width(), window.height()));
     let buttons = spell_bar::shown(spell_bar::release(&corpus.catalogue));
-    let rage = bars::rage_temple(&face.settings.enhancements, seen.world(), seen.local);
+    let rage = bars::Slot::of(&face.settings.enhancements, seen.world(), seen.local);
 
     // The open spell bar's rows lie over the map.
     let frame = frame.with_spells(if face.panels.state.spells_closed {

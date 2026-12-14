@@ -219,7 +219,15 @@ impl Sprites {
                 match cached(kept, corpus, &mut store, (s, record), &mut *jobs) {
                     Paged::Ready(cel) => cel,
                     Paged::Pending => {
-                        asked.extend(record);
+                        // Waited on under the set whose job brings the
+                        // frame: sets share frames.
+                        let brings = |(r, set): Owner| {
+                            let sheet = sheets.get(&r)?.as_ref()?;
+
+                            Some((r, sheet.bringing(s.tile()?, set)))
+                        };
+
+                        asked.extend(record.and_then(brings));
                         None
                     }
                 }

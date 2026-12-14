@@ -132,6 +132,7 @@ pub use cinema::{Layer, Video, full_screen};
 pub use drape::{Drape, lift, undraped};
 pub use freestyle::Freestyle;
 use paint::Shows;
+pub(crate) use paint::arm;
 pub use paint::click;
 pub use row::Lore;
 pub use scores::{Scores, Writes};
@@ -1235,6 +1236,7 @@ fn show(
                 || (lan::ours(f.menu.page) && lan::busy(ctx));
 
             f.menu.view.video = f.video.playing().and_then(crate::video::Playing::frame);
+            f.menu.view.left_drag = paint::LeftDrag::of(&settings);
 
             let drawn = paint::page(
                 ctx,

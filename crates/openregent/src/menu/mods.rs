@@ -1120,11 +1120,11 @@ fn details(canvas: &mut Canvas<'_>, editor: &mut Editor, font: Font) {
         (&mut editor.about, most),
     );
 
-    let bar = bar_control(
-        DETAILS_BAR_ID,
-        Rect::from_min_size(DETAILS.right_top() + DETAILS_BAR_AT, DETAILS_BAR),
-    );
-    let moved = canvas.scroll_bar(Pack::Base, &bar, (editor.about, most, pitch));
+    let at = Rect::from_min_size(DETAILS.right_top() + DETAILS_BAR_AT, DETAILS_BAR);
+    let bar = bar_control(DETAILS_BAR_ID, at);
+
+    // The box's frame holds no rail: drawn under the bar while it shows.
+    let moved = canvas.railed(Pack::Base, &bar, (editor.about, most, pitch));
 
     editor.about = (editor.about + moved).clamp(0.0, most);
 

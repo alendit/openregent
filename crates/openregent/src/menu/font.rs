@@ -86,6 +86,8 @@ pub struct Font {
     pub sample: f32,
     /// A text box's line pitch: the original's.
     pub pitch: f32,
+    /// From a line's top to the middle of its capitals, pixels.
+    pub middle: f32,
     /// The dark edge round each glyph, its share of the text's colour;
     /// `None` without one ([`edge`]).
     pub edge: Option<f32>,
@@ -108,18 +110,20 @@ impl Font {
         let font = Font::of(sample as f32, pitch as f32);
 
         Some(Font {
+            middle: measures.middle().unwrap_or(font.middle),
             edge: edge(catalogue, at),
             ..font
         })
     }
 
     /// The font whose [`SAMPLE`] is `sample` pixels wide and whose lines
-    /// stand `pitch` apart.
+    /// stand `pitch` apart, its capitals in a line's middle.
     #[must_use]
     pub const fn of(sample: f32, pitch: f32) -> Font {
         Font {
             sample,
             pitch,
+            middle: pitch / 2.0,
             edge: None,
         }
     }
@@ -130,6 +134,7 @@ impl Font {
         Font {
             sample: self.sample * by,
             pitch: self.pitch * by,
+            middle: self.middle * by,
             ..self
         }
     }
@@ -162,6 +167,14 @@ impl Font {
     #[must_use]
     pub fn cap(self, scale: f32) -> f32 {
         typeface::metrics().cap * self.points(scale) / scale
+    }
+
+    /// How far under the top of a box `tall` pixels the middle of one
+    /// line's capitals lies: the whole line centred, not its capitals, the
+    /// halves down, never above the box.
+    #[must_use]
+    pub fn centred(self, tall: f32) -> f32 {
+        ((tall - self.pitch) / 2.0).floor().max(0.0) + self.middle
     }
 
     /// `text`'s width as drawn at `scale`, layout pixels: its colour
@@ -852,5 +865,22 @@ mod tests {
             assert!((drawn - size).abs() < 0.05, "{name}: {drawn}");
             assert_eq!(font.edge.is_some(), edged, "{name}: {:?}", font.edge);
         }
+    }
+
+    /// One line as the original sets it: the whole line centred, halves
+    /// down, never above the box. `fnt4`'s in a spell button's cut text
+    /// box, 18 tall from 2: the button's middle, 10.
+    #[test]
+    #[cfg_attr(not(feature = "install"), ignore = "needs the game's install")]
+    #[allow(clippy::float_cmp, reason = "halves, exact in f32")]
+    fn a_line_is_centred_whole_as_the_originals() {
+        let catalogue = crate::testdata::hd();
+        let small = Font::load(catalogue, FourCc(*b"fnt4")).expect("the font");
+        let tiny = Font::load(catalogue, FourCc(*b"fnt7")).expect("the font");
+
+        assert_eq!(2.0 + small.centred(18.0), 10.0);
+        assert_eq!(small.centred(25.0), 12.0);
+        assert_eq!(small.centred(14.0), 7.0);
+        assert_eq!(tiny.centred(14.0), 6.5);
     }
 }

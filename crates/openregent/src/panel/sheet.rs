@@ -10,7 +10,7 @@
 
 use bevy_egui::egui::{Color32, Pos2, Rect, Response, Vec2, pos2};
 use regent_core::data::fourcc::FourCc;
-use regent_core::data::smnu::Kind;
+use regent_core::data::smnu::{Kind, PASSIVE};
 use regent_core::sim::world::guild::taxman::Step;
 use regent_core::view::menu::{Hover, Layout, Press, Role, ShownControl, State, Tick, drawn_slot};
 use regent_core::view::panel::tip;
@@ -138,12 +138,13 @@ pub fn rect(c: &ShownControl) -> Option<Rect> {
 }
 
 /// Where a control's text goes: its text rectangle (key 42), from its
-/// corner, else the whole. HEROES' (22, 4) 68×18 lies right of its icon.
+/// corner, cut to the control (the spell buttons' run 12 past it), else
+/// the whole. HEROES' (22, 4) 68×18 lies right of its icon.
 #[must_use]
 pub fn words(c: &ShownControl) -> Option<Rect> {
     rect(c).map(|r| {
         c.text_rect
-            .map_or(r, |t| fit::rect(t).translate(r.min.to_vec2()))
+            .map_or(r, |t| fit::rect(t).translate(r.min.to_vec2()).intersect(r))
     })
 }
 
@@ -384,6 +385,23 @@ pub fn button(canvas: &mut Canvas<'_>, c: &ShownControl, text: Option<&str>, abl
     stated(canvas, c, text, able).0
 }
 
+/// A press going down on control `c`, enabled by `able`, clicks as its
+/// class does: not a control the pointer passes through (`PASSIVE`, never
+/// hit), not a scroll bar, combo or text box (`menu::arm`).
+pub fn sound(response: &Response, c: &ShownControl, able: Able) {
+    sound_of(response, Some(c), able);
+}
+
+/// [`sound`] of a control the layout may not hold: a button of the
+/// default class.
+pub fn sound_of(response: &Response, c: Option<&ShownControl>, able: Able) {
+    let (flags, kind) = c.map_or((0, None), |c| (c.flags, c.kind));
+
+    if able == Able::Enabled && flags & PASSIVE == 0 {
+        crate::menu::arm(response, kind);
+    }
+}
+
 /// [`button`], and the state its text takes: lit while held.
 pub fn stated(
     canvas: &mut Canvas<'_>,
@@ -397,6 +415,8 @@ pub fn stated(
     let response = canvas.press(r, ("button", id, r.min.x.to_bits()));
     let look = look(&response, Tick::Clear);
     let state = able.state(c.flags).pressed(look.2);
+
+    sound(&response, c, able);
 
     if let Some((record, set)) = c.art.filter(|&a| a != NO_ART) {
         let pic = Pic::of(record, set);
@@ -462,6 +482,8 @@ pub fn check(canvas: &mut Canvas<'_>, c: &ShownControl, lit: Lit, able: Able) ->
         return false;
     };
     let response = canvas.press(r, ("check", id));
+
+    sound(&response, c, able);
 
     if let Some((record, set)) = c.art {
         let pic = Pic::of(record, set);
@@ -599,6 +621,140 @@ fn markup(c: Color32) -> String {
 mod tests {
     use super::*;
 
+    /// What a press on a panel's control sounds: the move, the press going
+    /// down, the letting go; each pass's click. `draw` draws it.
+    fn sounds(
+        mut draw: impl FnMut(&mut Canvas<'_>),
+    ) -> [Option<regent_core::data::fourcc::FourCc>; 3] {
+        use crate::menu::fit::Fit;
+        use crate::panel::ink::Ink;
+        use bevy_egui::egui::{self, Event, Modifiers, PointerButton, Pos2, RawInput};
+
+        let ctx = crate::ui::typeface::context();
+        let catalogue: &'static regent_core::data::catalogue::Catalogue<'static> = Box::leak(
+            Box::new(regent_core::data::catalogue::Catalogue::build(&[]).expect("empty")),
+        );
+        let mut ink = Ink::default();
+        let mut art = regent_draw::art::Art::default();
+        let window = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let at = Pos2::new(20.0, 10.0);
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let mut pass = |events| {
+            let input = RawInput {
+                events,
+                screen_rect: Some(window),
+                ..RawInput::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let mut canvas = Canvas {
+                    ui,
+                    ink: &mut ink,
+                    art: &mut art,
+                    source: regent_draw::art::ArtSource::of(&[]),
+                    catalogue,
+                    fit: Fit::of(window, egui::vec2(800.0, 600.0)),
+                    salt: "sounds",
+                };
+
+                draw(&mut canvas);
+            });
+
+            output.textures_delta.clear();
+            crate::menu::click(&ctx)
+        };
+
+        [
+            pass(vec![Event::PointerMoved(at)]),
+            pass(vec![button(true)]),
+            pass(vec![button(false)]),
+        ]
+    }
+
+    /// A control 40 by 20 at the origin.
+    fn control(kind: Option<Kind>, flags: i32) -> ShownControl {
+        ShownControl {
+            id: Some(1),
+            kind,
+            flags,
+            rect: Some(regent_core::data::smnu::Rect {
+                x: 0,
+                y: 0,
+                width: 40,
+                height: 20,
+            }),
+            ..ShownControl::default()
+        }
+    }
+
+    /// A press going down on a panel's button clicks `CK05`, a check's
+    /// `CK04`; letting go does not.
+    #[test]
+    fn a_panel_button_clicks_on_the_press_by_its_class() {
+        use regent_core::view::menu::music::{CHECK, PRESS};
+
+        let button = control(Some(Kind::Button), 0);
+        let check = control(Some(Kind::Check), 0);
+
+        assert_eq!(
+            sounds(|c| {
+                self::button(c, &button, None, Able::Enabled);
+            }),
+            [None, Some(PRESS), None]
+        );
+        assert_eq!(
+            sounds(|c| {
+                self::check(c, &check, Lit::Off, Able::Enabled);
+            }),
+            [None, Some(CHECK), None]
+        );
+    }
+
+    /// A disabled control takes no press: no click.
+    #[test]
+    fn a_disabled_panel_button_is_silent() {
+        let button = control(Some(Kind::Button), 0);
+
+        assert_eq!(
+            sounds(|c| {
+                self::button(c, &button, None, Able::Disabled);
+            }),
+            [None; 3]
+        );
+    }
+
+    /// A control the pointer passes through (`smnu::PASSIVE`) is never
+    /// hit, so it is silent.
+    #[test]
+    fn a_passive_control_is_silent() {
+        let passive = control(Some(Kind::Button), regent_core::data::smnu::PASSIVE);
+
+        assert_eq!(
+            sounds(|c| {
+                self::button(c, &passive, None, Able::Enabled);
+            }),
+            [None; 3]
+        );
+    }
+
+    /// A text box (and so the map's and minimap's views, which are of that
+    /// class) has no click.
+    #[test]
+    fn a_text_box_class_control_is_silent() {
+        let text = control(Some(Kind::Textbox), 0);
+
+        assert_eq!(
+            sounds(|c| {
+                self::button(c, &text, None, Able::Enabled);
+            }),
+            [None; 3]
+        );
+    }
+
     /// A label the panel breaks ("Teleportation\nAmulets", `APa3` 5043)
     /// takes the lines path even where its widest line fits.
     #[test]
@@ -606,6 +762,29 @@ mod tests {
         assert!(one_line("Market Day", 80.0, 120.0));
         assert!(!one_line("Train Intelligence", 130.0, 120.0));
         assert!(!one_line("Teleportation\nAmulets", 90.0, 120.0));
+    }
+
+    /// `AP66`'s spell buttons are 20 tall, their text rectangles 30 from
+    /// 2 down: cut to the button. One inside its control is kept.
+    #[test]
+    fn a_text_rectangle_is_cut_to_its_control() {
+        let shown = |rect, text| ShownControl {
+            rect: Some(rect),
+            text_rect: Some(text),
+            ..ShownControl::default()
+        };
+        let at = |x, y, width, height| regent_core::data::smnu::Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+
+        let spell = shown(at(30, 62, 162, 20), at(3, 2, 120, 30));
+        let recruit = shown(at(7, 190, 94, 27), at(3, 1, 56, 25));
+
+        assert_eq!(words(&spell), Some(fit::rect(at(33, 64, 120, 18))));
+        assert_eq!(words(&recruit), Some(fit::rect(at(10, 191, 56, 25))));
     }
 
     /// Every `.rs` file under `dir`, with its text.

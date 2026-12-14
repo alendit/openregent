@@ -45,6 +45,7 @@ pub struct Meta {
     pub group: Option<Group>,
     pub gate: Gate,
     pub show: Show,
+    pub place: Place,
     /// A number's range; out of it in the file, the default.
     pub range: Option<RangeInclusive<f64>>,
 }
@@ -84,6 +85,15 @@ pub enum Show {
     Page,
     /// In the file only (`debug_keys`).
     Hidden,
+}
+
+/// Where a key lists among its group's, in the page's order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Place {
+    /// By its shown name.
+    Name,
+    /// After those.
+    Last,
 }
 
 /// A number's kind: shown and stepped whole, or to two places.

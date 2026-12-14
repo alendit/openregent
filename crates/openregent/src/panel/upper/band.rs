@@ -236,6 +236,8 @@ fn row(
         let left = BAND.left() + wide * n as f32;
         let r = Rect::from_min_size(pos2(left, BAND.top()), vec2(wide, BAND.height()));
         let response = canvas.press(r, ("band", n));
+
+        sheet::sound_of(&response, *control, Able::of(b.ready));
         let pic = Pic::of(BAND_BUTTON, BAND_BUTTON_SET);
         let look = sheet::look(&response, Tick::Clear);
         let state = Able::of(b.ready).state(sheet::UNFLAGGED);

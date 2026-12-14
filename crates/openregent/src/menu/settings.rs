@@ -773,7 +773,10 @@ fn scroll_bar(
     look: &mut Look,
     most: f32,
 ) {
-    for (rail, by) in [(tree::RAIL_TOP, 0), (tree::RAIL_BOTTOM, 1)] {
+    // No rail where the list fits: the bar is hidden.
+    let rails = [(tree::RAIL_TOP, 0), (tree::RAIL_BOTTOM, 1)];
+
+    for (rail, by) in rails.into_iter().filter(|_| most > 0.0) {
         let rail = layout.control(rail).and_then(|c| {
             let r = c.rect?;
 
@@ -1483,6 +1486,7 @@ mod tests {
                 "key ui.scroll_speed",
                 "key ui.names",
                 "key ui.wasd_scroll",
+                "key ui.map_drag",
             ]
         );
 
@@ -1528,7 +1532,7 @@ mod tests {
     }
 
     /// Each key, its hint and its choices.
-    const HINTS: [(&str, &str, &str); 35] = [
+    const HINTS: [(&str, &str, &str); 36] = [
         (
             "game.autosave",
             "Default: Every 5 days",
@@ -1608,6 +1612,7 @@ mod tests {
             "Default: Windowed",
             "Windowed,Full screen,Exclusive full screen",
         ),
+        ("ui.map_drag", "Default: On", ""),
     ];
 
     /// Each key's hint, and its choices where it has a list.

@@ -27,6 +27,7 @@
 //! - `default`: its value by default; its type's without.
 //! - `range`: a number's range, a `RangeInclusive` of its type.
 //! - `gate = Experimental | Switch`, `show = Hidden`.
+//! - `last`: listed after its group's other keys, not by its name.
 //! - With `#[section(presets)]`: `classic = …`, its Classic value, or
 //!   `kept`, which no preset sets; one of them, but for an experimental
 //!   key, which is kept.
@@ -61,6 +62,7 @@ struct Set {
     kept: bool,
     gate: Option<Ident>,
     show: Option<Ident>,
+    last: bool,
 }
 
 /// Each `#[name(…)]` of `attrs`, its values handed to `each`.
@@ -120,10 +122,12 @@ impl Set {
                 set.gate = Some(meta.value()?.parse()?);
             } else if path.is_ident("show") {
                 set.show = Some(meta.value()?.parse()?);
+            } else if path.is_ident("last") {
+                set.last = true;
             } else {
                 return Err(meta.error(
                     "expected `about`, `name`, `group`, `default`, `range`, \
-                     `classic`, `kept`, `gate` or `show`",
+                     `classic`, `kept`, `gate`, `show` or `last`",
                 ));
             }
 
@@ -323,6 +327,11 @@ fn meta(c: &Checked, sec: &Sec) -> Tokens {
         .show
         .clone()
         .unwrap_or_else(|| Ident::new("Page", Span::call_site()));
+    let place = if c.set.last {
+        quote!(Last)
+    } else {
+        quote!(Name)
+    };
     let range = c.set.range.as_ref().map_or_else(
         || quote!(None),
         |r| {
@@ -341,6 +350,7 @@ fn meta(c: &Checked, sec: &Sec) -> Tokens {
             group: #group,
             gate: #root::Gate::#gate,
             show: #root::Show::#show,
+            place: #root::Place::#place,
             range: #range,
         }
     }
@@ -480,6 +490,23 @@ mod tests {
         assert!(out.contains("scroll_speed : 32"), "{out}");
         assert!(out.contains("wasd_scroll : Default :: default ()"), "{out}");
         assert!(out.contains("RangeInclusive < i32 >"), "{out}");
+    }
+
+    #[test]
+    fn a_last_field_is_placed_last() {
+        let out = section(&syn::parse_quote! {
+            #[section(group = Interface)]
+            struct Ui {
+                #[setting(about = "")]
+                bars: bool,
+                #[setting(about = "", last)]
+                map_drag: bool,
+            }
+        })
+        .expect("expands");
+
+        assert_eq!(out.matches("Place :: Name").count(), 1, "{out}");
+        assert_eq!(out.matches("Place :: Last").count(), 1, "{out}");
     }
 
     #[test]

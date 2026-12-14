@@ -48,6 +48,10 @@ pub const DEATHMATCH: i32 = 3;
 /// The temple's code prefix: `ABS1` `Temple_Krolm`.
 pub const KROLM_TEMPLE: [u8; 3] = *b"ABS";
 
+/// The temple at its first stage, the building a missing Rage's tip
+/// names: `ABS1`, titled "Temple to Krolm" (`regent_cli unit`).
+pub const KROLM_TEMPLE_FIRST: [u8; 4] = *b"ABS1";
+
 /// `GMTX` 36, `Can't afford to Rage.`: the press's line.
 pub const NO_GOLD_RAGE: usize = 36;
 

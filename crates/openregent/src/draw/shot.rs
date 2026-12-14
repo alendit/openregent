@@ -157,6 +157,8 @@ pub struct Shot {
     pub build: Option<FourCc>,
     /// The page to open under it.
     pub page: Option<Page>,
+    /// The spell bar closed.
+    pub spells_closed: Option<bool>,
     /// The view zoom to draw at, smooth zoom on.
     pub zoom: Option<f32>,
     /// The end's stage to draw, the game ended by [`end`].
@@ -461,6 +463,8 @@ fn choose(
     mut exit: MessageWriter<AppExit>,
 ) {
     let asked = shot.select.filter(|_| !pieces.is_empty());
+
+    panels.state.spells_closed = shot.spells_closed.unwrap_or(panels.state.spells_closed);
     let flag = |n: usize| seen.world().messages().get(n).map(|m| m.handle);
 
     // The game is held, so the first frame's pieces are the last.
@@ -574,6 +578,7 @@ pub fn settings(zoom: Option<f32>, camera: Option<Camera>) -> Settings {
     settings.enhancements.side_ring = false;
     settings.enhancements.speed_keys = false;
     settings.enhancements.smooth_arrows = false;
+    settings.ui.map_drag = false;
     settings.enhancements.message_links = false;
     settings.enhancements.rage_on_spell_bar = false;
     settings.enhancements.smooth_position = false;
@@ -1139,6 +1144,7 @@ mod tests {
             aim: None,
             build: None,
             page: None,
+            spells_closed: None,
             zoom: None,
             end: None,
             look: None,

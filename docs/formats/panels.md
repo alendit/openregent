@@ -737,12 +737,18 @@ ruin or body (`Input::Clear`).
 25×10, the same size whatever the page). The thumb sits
 `(pos − min) × (track − thumb) / (max − min)` down the track and drags.
 **Game**: a list that fits shows neither arrows nor thumb (captures of the
-palace and a guild); scrolled to the top, the thumb lies under the up
+palace and a guild, and the downloaded quests' page: the frame's own empty
+rail and arrow boxes stay); scrolled to the top, the thumb lies under the up
 arrow (a capture). **Inferred**: the track is the bar less both arrows;
 arrow slot 1 (pink) while pressed. Whether a track click pages is not read.
 The quest pages' bars name `INDs` 1000: arrows 25×27, thumb 23×27, drawn
 centred on the arrows (**Inferred** from a capture of a quest's start).
 openregent's `scroll::Bar` holds the geometry for both.
+The rail behind a bar is the frame's own art in every original panel. The
+expansion's list boxes (`INx1` 1024 to 1026) hold one with the arrows' boxes,
+which openregent cuts into ends and a tiled track (`scroll::rail`) for a bar
+on a frame with none: the mods page's description, a combo box's list
+(**Inferred**: not read from the original).
 
 ### The message scroll
 
@@ -1037,6 +1043,12 @@ pictures).
 | 33 | the tooltip: a second `STRT` text, shown on the [tooltip line](#the-tooltip-line) |
 | 36 | text colours by state, `0x80rrggbb` (role 3) |
 | 49 | the hot key letter's colours (role 4): the label's first letter that is the hot key |
+| 42 | the text's rectangle, from the control's corner, cut to the control: the spell buttons' (`AP66`–`AP72`, `MX07`) run 12 or 13 past it |
+
+A control's line is centred whole, ascent and descent, not by its capitals,
+halves down, never above its rectangle: `fnt4` (10 and 5) in a spell button's
+18 starts 1 down, its capitals' middle the button's (openregent
+`Font::centred`).
 
 **Game** (a capture of the main menu): the blue letter is the hot key's: CINEMATIC's
 'I', none on EXIT GAME (Escape). The capture's blue (0, 0, 224) and navy

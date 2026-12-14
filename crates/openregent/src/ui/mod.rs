@@ -497,6 +497,22 @@ pub enum Surrendered {
     Yes,
 }
 
+/// The click a press going down on a panel's control made this frame
+/// (`menu::arm`), last in the frame's passes, so none is left to play in
+/// the menus.
+#[allow(clippy::needless_pass_by_value, reason = "a Bevy system")]
+pub fn heard(
+    mut contexts: bevy_egui::EguiContexts,
+    art: Res<crate::menu::Art>,
+    mut clicks: ResMut<crate::audio::ClickSounds>,
+) -> Result {
+    let wave = crate::menu::click(contexts.ctx_mut()?).and_then(|w| art.clicks.get(&w).copied());
+
+    clicks.0.extend(wave);
+
+    Ok(())
+}
+
 /// The open save or load dialog over the game, in the menus' art, and
 /// the click a press in it made this pass (`Art::clicks`), taken: no
 /// menu plays it in game (`menu::show`), so left it would play in the
@@ -830,7 +846,7 @@ fn around(
         Option<String>,
         Option<view::panel::scroll::ScrollSubject<'_>>,
         Held,
-        Option<u32>,
+        bars::Slot,
     ),
     (orders, spells): (&mut orders::Panel, &mut Memo<u32, Vec<SpellOffer>>),
 ) -> bars::Pressed {
@@ -898,15 +914,37 @@ fn around(
 
         bars::spell_bar(
             &mut canvas,
-            (&layout, &grid, width),
+            (
+                &layout,
+                &grid,
+                (
+                    width,
+                    main.and_then(|m| m.panel.art)
+                        .map(|(r, s)| crate::panel::ink::Pic::of(r, s)),
+                ),
+            ),
             buttons,
             (world, game.local, offers, game.corpus),
             orders,
         );
 
-        if let (Some(temple), Some(cell)) = (rage, grid.cell(buttons.len())) {
-            bars::rage(&mut canvas, cell, (game, temple), orders);
+        if let Some(cell) = grid.cell(buttons.len()).filter(|_| rage.placed()) {
+            bars::rage(&mut canvas, cell, (game, rage), orders);
         }
+    }
+
+    if let Some(main) = main {
+        let mut canvas = Canvas {
+            ui,
+            ink: &mut panels.ink,
+            art,
+            source,
+            catalogue,
+            fit: bars::WINDOW,
+            salt: "rail",
+        };
+
+        bars::rail(&mut canvas, main, frame);
     }
 
     pressed
@@ -923,7 +961,7 @@ fn spells_over(frame: &Frame) -> Vec<egui::Rect> {
 
 /// The spell bar's buttons' places across `frame`'s map, `rage`'s Rage
 /// last.
-fn spell_grid(frame: &Frame, buttons: &[spell_bar::Button], rage: Option<u32>) -> Grid {
+fn spell_grid(frame: &Frame, buttons: &[spell_bar::Button], rage: bars::Slot) -> Grid {
     layout::spell_grid(&bars::groups(buttons, rage), frame.map.width(), frame.scale)
 }
 

@@ -422,6 +422,8 @@ fn spin(canvas: &mut Canvas<'_>, c: &ShownControl) -> bool {
         return false;
     };
     let response = canvas.press(r, ("spin", SPIN));
+
+    sheet::sound(&response, c, Able::Enabled);
     let look = sheet::look(&response, Tick::Clear);
 
     if let Some((record, set)) = c.art {

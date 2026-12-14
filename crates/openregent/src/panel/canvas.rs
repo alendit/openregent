@@ -153,6 +153,25 @@ impl Canvas<'_> {
         shown.is_some()
     }
 
+    /// `pic` made for panel rectangle `rect`, shown inside `clip` of it:
+    /// the cut on the window's pixels, as the picture is, so repeats meet
+    /// with no seam; whole, no cut.
+    pub fn cut(&mut self, pic: Pic, rect: Rect, clip: Rect) {
+        if let Some(shown) = self.shown(self.want(pic), rect) {
+            let ppp = self.ui.ctx().pixels_per_point();
+            let whole = clip.contains_rect(rect);
+            let painter = if whole {
+                self.painter().clone()
+            } else {
+                let window = self.fit.rect(clip).round_to_pixels(ppp);
+
+                self.painter().with_clip_rect(window)
+            };
+
+            painter.image(shown.id, shown.rect, WHOLE, Color32::WHITE);
+        }
+    }
+
     /// `pic` cut to `strips` of its rows (`menu::cut::rows`), its top
     /// left at panel point `at`: each strip the whole picture placed so
     /// the strip's rows land, cut to them; a mirrored one drawn upside
@@ -203,12 +222,23 @@ impl Canvas<'_> {
     pub fn stretched(&mut self, pic: Pic, tone: Tone, rect: Rect) -> Option<Rect> {
         if let Some(stripes) = self.ink.exact(self.catalogue, pic, tone) {
             self.stripes(&stripes, rect, rect);
+            Some(rect)
         } else {
-            let shown = self.shown(self.want(pic).tone(tone), rect)?;
-
-            self.painter()
-                .image(shown.id, shown.rect, WHOLE, Color32::WHITE);
+            self.resampled(pic, tone, rect)
         }
+    }
+
+    /// `pic` stretched over panel rectangle `rect` as a picture, even
+    /// where it is only bands of colour: it is then made at the window's
+    /// pixels as its neighbours are. A frame's rail drawn as flat bands
+    /// beside a picture holding the same rail does not line up with it at
+    /// a scale that is not whole: the bands sit on pixels, the picture's
+    /// edges are blended.
+    pub fn resampled(&mut self, pic: Pic, tone: Tone, rect: Rect) -> Option<Rect> {
+        let shown = self.shown(self.want(pic).tone(tone), rect)?;
+
+        self.painter()
+            .image(shown.id, shown.rect, WHOLE, Color32::WHITE);
 
         Some(rect)
     }
@@ -251,8 +281,9 @@ impl Canvas<'_> {
         self.painter().rect_filled(self.fit.rect(rect), 0.0, colour);
     }
 
-    /// `text` on one line in panel rectangle `rect`, centred up and down,
-    /// in font `record`; markup sets colours, `colour` the rest.
+    /// `text` on one line in panel rectangle `rect`, centred up and down
+    /// ([`font::Font::centred`]), in font `record`; markup sets
+    /// colours, `colour` the rest.
     pub fn text(
         &mut self,
         record: FourCc,
@@ -271,7 +302,7 @@ impl Canvas<'_> {
             Align::Left => rect.left() + PAD,
             Align::Centre => rect.center().x - font.width(self.ui.ctx(), fit.scale, &line) / 2.0,
         };
-        let pen = pos2(x, rect.center().y + cap / 2.0);
+        let pen = pos2(x, rect.top() + font.centred(rect.height()) + cap / 2.0);
         // Room below for descenders: a line's rectangle is about its capitals.
         let room = rect.expand2(vec2(1.0, cap / 2.0));
 
