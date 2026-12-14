@@ -629,8 +629,8 @@ pub(super) fn on_top<T>(canvas: &mut Canvas<'_>, draw: impl FnOnce(&mut Canvas<'
 /// Combo box `c`'s list open under it, `names` its rows, `at` the pick:
 /// the list's texture (`INcb` 1003) tiled, sunken, as many rows as fit
 /// above `bottom`, scrolled `scroll` rows by the wheel and, where rows
-/// are left over, scroll bar `bar` at its right; the row under the
-/// pointer lit, else the pick. A press on a row picks it, one off the
+/// are left over, scroll bar `bar` at its right, on a rail drawn (the
+/// list's art holds none); the row under the pointer lit, else the pick. A press on a row picks it, one off the
 /// list or Escape closes it.
 ///
 /// ```text
@@ -718,7 +718,7 @@ pub(super) fn list(
             art: Some(art),
             ..c.clone()
         };
-        let moved = canvas.scroll_bar(Pack::Expansion, &shown, (*scroll, most, 1.0));
+        let moved = canvas.railed(Pack::Expansion, &shown, (*scroll, most, 1.0));
 
         *scroll = (*scroll + moved).clamp(0.0, most);
     }

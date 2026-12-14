@@ -73,6 +73,9 @@ const SETUP_ACCEPT: i32 = panels::setup::ACCEPT;
 /// buildings at rest are painted into the map.
 const PAINTED: FourCc = FourCc(*b"IX33");
 
+/// The rail's art, the expansion's list boxes (`scroll::Part`).
+const RAIL_ART: FourCc = FourCc(*b"INx1");
+
 /// The quest map's frame pieces (`quest_map::FIXED`, `INx2`).
 const FRAME: RangeInclusive<i32> = 8500..=8513;
 
@@ -1224,6 +1227,28 @@ impl<'a> Canvas<'a> {
 
             *scroll = (*scroll + moved).clamp(0.0, most);
         }
+    }
+
+    /// [`scroll_bar`](Self::scroll_bar) on a rail of its own, for a bar
+    /// whose frame's art holds none (`scroll::rail`): the list boxes'
+    /// `INx1`, drawn while the bar shows.
+    pub(super) fn railed(
+        &mut self,
+        source: Pack,
+        bar: &ShownControl,
+        (by, most, step): (f32, f32, f32),
+    ) -> f32 {
+        for cut in bar
+            .rect
+            .into_iter()
+            .flat_map(|r| scroll::rail(fit::rect(r), most))
+        {
+            let pic = Pic::of(RAIL_ART, cut.part.set());
+
+            self.piece(Pack::Expansion, pic, (cut.from, cut.at), Across::Plain);
+        }
+
+        self.scroll_bar(source, bar, (by, most, step))
     }
 
     /// List bar `bar` over a list of `rows` rows, `shown` at once, in
