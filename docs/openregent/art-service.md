@@ -62,5 +62,96 @@ Save thumbnails and the minimap are their own textures.
 - **Stats:** `art::Stats`, from `Art::stats`. Log lines go through
   `tracing`; openregent sets the subscriber.
 
-The service takes plain numbers, not openregent's types. World sprites
-are not upscaled ([enhancements.md](enhancements.md)).
+The service takes plain numbers, not openregent's types.
+
+## Optional world texture detail
+
+`--real-esrgan` or the [Real-ESRGAN setting](enhancements.md) adds an RGB
+texture for prepared frames. The game reads cached PNGs off the main
+thread and uses original art for missing or damaged entries. Only the
+offline command runs inference. No model weights ship with the game.
+The shader keeps coverage and special operations on the index page. Palette
+variants, translucent effects and UI pictures do not use the RGB page.
+
+### Preprocess with Full x4plus
+
+Run `openregent preprocess-textures` before starting the game. It reads
+the base and expansion archives from the configured HD installation.
+The default is all eligible world art. To populate one category, run
+one of these commands.
+
+```sh
+openregent preprocess-textures --category terrain
+openregent preprocess-textures --category buildings
+openregent preprocess-textures --category heroes+monsters
+openregent preprocess-textures --category trees+decorations
+```
+
+Use `--name` to create a separate set or extend an existing one.
+The default name is `enhanced`. For example, these two runs prepare
+a single set with terrain and buildings.
+
+```sh
+openregent preprocess-textures --name landscape --category terrain
+openregent preprocess-textures --name landscape --category buildings
+```
+
+The character category includes every character's world animations.
+Trees and decorations use the general unit records. The default `all`
+also includes eligible solid frames from projectiles, overlays and particles.
+The command follows attached effects and shares identical inputs between
+categories. Interface art, palette effects and translucent rendering
+keep their existing paths.
+
+Use `--preview` to compare the original Royal Palace, Royal Gardens,
+Day of Reckoning, Magic Bazaar and Wizards Guild crops with one recipe.
+The preview uses the same filter on rendered RGB, so it approximates
+the result of filtering individual textures before composition.
+It writes `preview.png` in the current directory and caches the captures
+under `preview-v1/` in the upscale cache. No source checkout is required.
+Capturing scenes uses the embedded screenshot helper with Bash on macOS
+or Bash, cage, wlr-randr and timeout on Linux. Windows users can run the
+preprocessor without preview.
+
+```sh
+openregent preprocess-textures --preview --model anime-6b --strength 125 --scale 2 --passes 2 --sharpen 25
+```
+
+Replace `--preview` with `--name my-set` to prepare those settings for play.
+Use the same settings when extending a set. Strength and sharpening take
+percentages from 0 to 200 (defaults 100 and 0). Scale is 2 or 4 (default 4).
+A second pass downsamples the first prediction to input size before rerunning.
+
+The worker downloads the selected official Real-ESRGAN checkpoint
+(`x4plus` by default, `anime-6b` or `realesr-animevideov3`) from GitHub
+on first use and reuses it under `models/` in the upscale cache.
+Pass `--weights FILE.pth` to supply it locally. Both paths check SHA-256.
+Install [uv](https://docs.astral.sh/uv/) on PATH before preprocessing.
+The first run needs network access to provision PyTorch, NumPy and Pillow.
+With those packages cached, set `UV_OFFLINE=1` and supply the official
+checkpoint with `--weights` or reuse the verified download. The worker
+uses Metal FP16 when available and CPU FP32 otherwise. Gameplay needs
+none of these dependencies.
+
+By default Full x4plus runs once at 100% strength and stores the native 4×
+RGB prediction as a lossless PNG. Allow several GiB for a full set.
+Under the game cache, `upscale/texture-sets/<name>/manifest.toml` records
+the format version, settings and completed categories. Adjacent PNGs
+are keyed by input RGB hash and dimensions. Rerun with the same options
+after an interruption to reuse completed files. The original game
+archives are untouched.
+
+The game scans for completed sets containing usable images
+at startup. If none are available, the Enhancements tab omits both
+texture controls. A single category is enough to enable them.
+
+Choose a Real-ESRGAN texture set, check Real-ESRGAN textures, save and
+restart. The game saves the alias as `texture_set` in `[enhancements]`.
+If the saved alias is absent the game uses `enhanced` when available,
+otherwise the first available alias in alphabetical order. Disabling
+textures leaves both the selection and cached files intact.
+
+The renderer restores alpha and special operations from the source art.
+Terrain detail drops to 2× or lower for distant views to fit the sheet
+budget. Missing frames use the original art. A terrain-only set leaves
+sprites on the ordinary rendering path.

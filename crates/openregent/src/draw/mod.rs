@@ -165,7 +165,22 @@ fn menus(
     let art = regent_draw::art::Art::pinned(menu.sources())
         .cached(art_cache())
         .overridden(art_overrides());
-    let sprites = Sprites::pinned(menu.sources());
+    // Fix the texture policy for this launch: both the shelf and the
+    // pinned datasets can be shared by many games.
+    let enhancements = &app.world().resource::<Settings>().enhancements;
+    let model = if enhancements.real_esrgan {
+        enhancements
+            .texture_set
+            .selected()
+            .and_then(|name| art::esrgan::TextureSet::named(&art_cache()?, name))
+    } else {
+        None
+    };
+    let sprites = Sprites::pinned(menu.sources())
+        .enhanced(model.clone().filter(art::esrgan::TextureSet::has_sprites));
+    if let Some(model) = model {
+        app.insert_resource(model);
+    }
 
     menu.insert(app.world_mut());
     app.add_plugins((crate::menu::Plugin, crate::video::Plugin))
@@ -302,7 +317,10 @@ pub fn install(world: &mut World, made: Made) -> Result<(), String> {
     let ground = world
         .get_resource_mut::<Shelf>()
         .and_then(|mut shelf| shelf.take(&paths))
-        .unwrap_or_else(|| terrain::TileArt::open(&corpus));
+        .unwrap_or_else(|| {
+            terrain::TileArt::open(&corpus)
+                .enhanced(world.get_resource::<art::esrgan::TextureSet>().cloned())
+        });
     // The world's map, drawn once: the world redraws it (`ground`).
     let art = art.unwrap_or_else(|| regent_core::sim::mapgen::custom::Art::of(&corpus.catalogue));
     let (source, laid) =
@@ -424,7 +442,7 @@ fn plugin(app: &mut App) {
 
 /// The art service's disk cache ([`ART_CACHE`]); `None` with no cache
 /// directory. Tests' beside the test binary, not the user's.
-fn art_cache() -> Option<PathBuf> {
+pub(crate) fn art_cache() -> Option<PathBuf> {
     if cfg!(test) {
         std::env::current_exe()
             .ok()
@@ -577,9 +595,15 @@ fn upscaling(
     settings: Res<Settings>,
     screen: Option<Res<State<Screen>>>,
     mut mode: ResMut<ViewUpscale>,
+    textures: Option<Res<art::esrgan::TextureSet>>,
 ) {
     let wanted = if crate::menu::in_game(screen) {
-        settings.enhancements.view_upscale
+        // The art-grid route discards the extra texels before zooming.
+        match (settings.enhancements.view_upscale, textures.is_some()) {
+            (ViewUpscale::Sharp, true) => ViewUpscale::SharpSprite,
+            (ViewUpscale::Fsr, true) => ViewUpscale::FsrSprite,
+            (mode, _) => mode,
+        }
     } else {
         ViewUpscale::Nearest
     };

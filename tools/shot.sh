@@ -50,8 +50,11 @@ fi
 
 # A dev build links Bevy dynamically: its library is in deps/, or beside
 # the binary (cargo names it by version: hashed there, plain here).
-toolchain=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/lib
-export LD_LIBRARY_PATH=$(dirname "$bin")/deps:$(dirname "$bin"):$toolchain
+toolchain=""
+if command -v rustc >/dev/null; then
+    toolchain=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/lib
+fi
+export LD_LIBRARY_PATH=$(dirname "$bin")/deps:$(dirname "$bin")${toolchain:+:$toolchain}
 
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
 unset DISPLAY

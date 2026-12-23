@@ -46,6 +46,57 @@ const OPTIONAL: &str = "\
 # majesty_hd = \"/path/to/Majesty HD\"\n\
 # mods = [\"/path/to/mods\"]\n\n";
 
+/// The menu and the renderer share the same list until the next launch.
+pub fn texture_sets() -> &'static [&'static str] {
+    use std::sync::LazyLock;
+    static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| {
+        crate::draw::art_cache()
+            .map_or_else(Vec::new, |cache| regent_draw::art::esrgan::names(&cache))
+    });
+    static LABELS: LazyLock<Vec<&str>> =
+        LazyLock::new(|| NAMES.iter().map(String::as_str).collect());
+    &LABELS
+}
+
+/// Persist the alias, never its position in a changing directory.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TextureSet(String);
+
+impl Default for TextureSet {
+    fn default() -> Self {
+        Self(regent_draw::art::esrgan::DEFAULT_SET.to_owned())
+    }
+}
+
+impl TextureSet {
+    fn index(&self, names: &[&str]) -> usize {
+        names
+            .iter()
+            .position(|name| *name == self.0)
+            .unwrap_or_default()
+    }
+
+    pub fn selected(&self) -> Option<&'static str> {
+        let names = texture_sets();
+        names.get(self.index(names)).copied()
+    }
+}
+
+impl Setting for TextureSet {
+    fn now(&self) -> super::setting::Now {
+        let names = texture_sets();
+        super::setting::Now::Choice(self.index(names), names)
+    }
+    fn set(&mut self, now: &super::setting::Now, _: Option<&std::ops::RangeInclusive<f64>>) {
+        if let super::setting::Now::Choice(at, _) = now
+            && let Some(name) = texture_sets().get(*at)
+        {
+            self.0 = (*name).to_owned();
+        }
+    }
+}
+
 /// Every setting.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Sections)]
 pub struct Settings {
@@ -441,6 +492,21 @@ pub struct Enhancements {
         classic = ViewUpscale::Nearest
     )]
     pub view_upscale: ViewUpscale,
+    #[setting(
+        name = "Real-ESRGAN textures",
+        about = "Use preprocessed textures where available. Other artwork stays original. Save and restart to apply.",
+        group = Display,
+        default = false,
+        classic = false
+    )]
+    pub real_esrgan: bool,
+    #[setting(
+        name = "Real-ESRGAN texture set",
+        about = "Choose a set made with preprocess-textures. Save and restart to apply.",
+        group = Display,
+        kept
+    )]
+    pub texture_set: TextureSet,
     #[setting(
         name = "Video upscaling",
         about = "How videos are enlarged: smooth filtering, or AMD FSR for sharper edges.",
@@ -1173,6 +1239,27 @@ mod tests {
     }
 
     #[test]
+    fn texture_alias_round_trips_and_survives_presets() {
+        let settings = lenient("[enhancements]\ntexture_set = 'terrain only'\n").unwrap();
+        let selection = &settings.enhancements.texture_set;
+        assert_eq!(selection.index(&["enhanced", "terrain only"]), 1);
+        assert_eq!(selection.index(&["enhanced"]), 0);
+        assert_eq!(
+            &settings.enhancements.picked(Preset::Classic).texture_set,
+            selection
+        );
+        let text = merged("", &settings).unwrap();
+        assert_eq!(&lenient(&text).unwrap().enhancements.texture_set, selection);
+    }
+
+    #[test]
+    fn real_esrgan_is_opt_in() {
+        assert!(!Settings::default().enhancements.real_esrgan);
+        let settings = lenient("[enhancements]\nreal_esrgan = true\n").expect("parses");
+        assert!(settings.enhancements.real_esrgan);
+    }
+
+    #[test]
     fn the_view_upscale_is_sharp_by_default_and_read() {
         let settings = lenient("[enhancements]\nview_upscale = \"fsr\"\n").expect("parses");
 
@@ -1461,6 +1548,7 @@ mod tests {
         );
         assert_eq!(e.ui_upscale, Upscale::None);
         assert_eq!(e.view_upscale, ViewUpscale::Nearest);
+        assert!(!e.real_esrgan);
         assert_eq!(e.video_upscale, VideoUpscale::Linear);
         assert_eq!(e.shadows, Shadows::Blend);
         assert_eq!(e.rings, Rings::Art);
