@@ -89,7 +89,7 @@ def predict(weights, blocks, x):
 
 SCENES = [
     ('castle', 'Royal Palace', 'ABJ3', '64,65', 1.8, 895, 575),
-    ('royal-gardens', 'Royal Gardens', 'ABh1', '64,65', 3.75, 915, 610),
+    ('royal-gardens-wide', 'Royal Gardens', 'ABh1', '64,64', 0.8, 915, 627),
     ('day', 'Day of Reckoning', 'QU06', None, 1.35, 850, 463),
     ('bazaar', 'Magic Bazaar', 'ABl3', '64,64', 1, 905, 562),
     ('wizards', 'Wizards Guild', 'ABY3', '64,64', 1, 901, 531),
