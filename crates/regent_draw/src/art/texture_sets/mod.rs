@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use regent_core::data::payload::Palette;
 
-pub const LICENSE: &str = include_str!("../../../data/realesrgan/LICENSE");
+pub const REALESRGAN_LICENSE: &str = include_str!("../../../data/realesrgan/LICENSE");
 
 /// Read-only texture set shared by terrain and sprite loaders.
 #[derive(bevy::prelude::Resource, Clone, Debug)]
@@ -21,7 +21,11 @@ pub struct TextureSet {
 }
 
 fn ground_rgb(rgba: &[u8]) -> Vec<[u8; 3]> {
-    rgba.chunks_exact(4).map(|p| [p[0], p[1], p[2]]).collect()
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| [p[0], p[1], p[2]])
+        .collect()
 }
 fn sprite_rgb(indices: &[u8], width: usize, palette: &Palette) -> Option<Vec<[u8; 3]>> {
     let mut pixels: Vec<_> = indices
@@ -62,7 +66,7 @@ impl TextureSet {
         self.scale
     }
 
-    fn enlarge(&self, rgb: &[[u8; 3]], width: usize) -> Option<Vec<[u8; 4]>> {
+    fn load_rgb(&self, rgb: &[[u8; 3]], width: usize) -> Option<Vec<[u8; 4]>> {
         offline::load(
             &self.dir.join(offline::filename(rgb, width)),
             width,
@@ -79,13 +83,13 @@ impl TextureSet {
         palette: &Palette,
     ) -> Option<Vec<[u8; 4]>> {
         let filled = sprite_rgb(indices, width, palette)?;
-        self.enlarge(&filled, width)
+        self.load_rgb(&filled, width)
     }
 
     pub(crate) fn ground(&self, rgba: &[u8], width: usize) -> Option<Vec<u8>> {
         let pixels = ground_rgb(rgba);
         let scale = self.scale();
-        let mut result = self.enlarge(&pixels, width)?;
+        let mut result = self.load_rgb(&pixels, width)?;
         for (i, p) in result.iter_mut().enumerate() {
             let base = i / (width * scale * scale) * width + i / scale % width;
             p[3] = rgba[4 * base + 3];

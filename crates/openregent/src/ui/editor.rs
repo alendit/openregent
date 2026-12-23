@@ -50,7 +50,7 @@ impl Draft {
         now.visit(&mut keys);
         if config::texture_sets().is_empty() {
             keys.0
-                .retain(|k| !matches!(k.meta.key, "real_esrgan" | "texture_set"));
+                .retain(|k| !matches!(k.meta.key, "enhanced_textures" | "texture_set"));
         }
         keys.0.sort_by_key(|k| (k.meta.place, k.meta.name));
 

@@ -50,8 +50,9 @@ const OPTIONAL: &str = "\
 pub fn texture_sets() -> &'static [&'static str] {
     use std::sync::LazyLock;
     static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| {
-        crate::draw::art_cache()
-            .map_or_else(Vec::new, |cache| regent_draw::art::esrgan::names(&cache))
+        crate::draw::art_cache().map_or_else(Vec::new, |cache| {
+            regent_draw::art::texture_sets::names(&cache)
+        })
     });
     static LABELS: LazyLock<Vec<&str>> =
         LazyLock::new(|| NAMES.iter().map(String::as_str).collect());
@@ -65,7 +66,7 @@ pub struct TextureSet(String);
 
 impl Default for TextureSet {
     fn default() -> Self {
-        Self(regent_draw::art::esrgan::DEFAULT_SET.to_owned())
+        Self(regent_draw::art::texture_sets::DEFAULT_SET.to_owned())
     }
 }
 
@@ -92,7 +93,7 @@ impl Setting for TextureSet {
         if let super::setting::Now::Choice(at, _) = now
             && let Some(name) = texture_sets().get(*at)
         {
-            self.0 = (*name).to_owned();
+            (*name).clone_into(&mut self.0);
         }
     }
 }
@@ -493,15 +494,15 @@ pub struct Enhancements {
     )]
     pub view_upscale: ViewUpscale,
     #[setting(
-        name = "Real-ESRGAN textures",
+        name = "Enhanced textures",
         about = "Use preprocessed textures where available. Other artwork stays original. Save and restart to apply.",
         group = Display,
         default = false,
         classic = false
     )]
-    pub real_esrgan: bool,
+    pub enhanced_textures: bool,
     #[setting(
-        name = "Real-ESRGAN texture set",
+        name = "Texture set",
         about = "Choose a set made with preprocess-textures. Save and restart to apply.",
         group = Display,
         kept
@@ -1253,10 +1254,10 @@ mod tests {
     }
 
     #[test]
-    fn real_esrgan_is_opt_in() {
-        assert!(!Settings::default().enhancements.real_esrgan);
-        let settings = lenient("[enhancements]\nreal_esrgan = true\n").expect("parses");
-        assert!(settings.enhancements.real_esrgan);
+    fn enhanced_textures_are_opt_in() {
+        assert!(!Settings::default().enhancements.enhanced_textures);
+        let settings = lenient("[enhancements]\nenhanced_textures = true\n").expect("parses");
+        assert!(settings.enhancements.enhanced_textures);
     }
 
     #[test]
@@ -1548,7 +1549,7 @@ mod tests {
         );
         assert_eq!(e.ui_upscale, Upscale::None);
         assert_eq!(e.view_upscale, ViewUpscale::Nearest);
-        assert!(!e.real_esrgan);
+        assert!(!e.enhanced_textures);
         assert_eq!(e.video_upscale, VideoUpscale::Linear);
         assert_eq!(e.shadows, Shadows::Blend);
         assert_eq!(e.rings, Rings::Art);

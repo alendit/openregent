@@ -53,7 +53,7 @@ use regent_core::view::raster::shade::TRANSPARENT;
 use regent_core::view::{Ink, PaletteSource, Sprite as Frame};
 
 use super::cel::{Cel, Colours, Palettes, Picture, Store};
-use crate::art::esrgan::TextureSet;
+use crate::art::texture_sets::TextureSet;
 use crate::data::Corpus;
 use crate::material::{self, Band, Body};
 use crate::smooth::Sampling;
@@ -237,13 +237,15 @@ impl Job {
 /// cached textures load. Keep these tasks with the source across shelving.
 #[derive(Default)]
 pub(crate) struct Details {
-    pub model: Option<TextureSet>,
+    pub textures: Option<TextureSet>,
     pub pending: Vec<(FourCc, usize, Task<Option<Image>>)>,
 }
 
 impl Details {
     pub fn request(&mut self, corpus: &Corpus, sheet: &mut Sheet, tile: Tile) {
-        let Some(model) = &self.model else { return };
+        let Some(textures) = &self.textures else {
+            return;
+        };
         let Some(frame) = sheet.frames.get(&tile) else {
             return;
         };
@@ -254,7 +256,7 @@ impl Details {
         }
         page.requested = true;
         let (w, h) = page.size;
-        let limit = detail_limit(Some(model));
+        let limit = detail_limit(Some(textures));
         if w > limit || h > limit {
             return;
         }
@@ -271,9 +273,9 @@ impl Details {
             return;
         }
         let catalogue = corpus.catalogue.clone();
-        let model = model.clone();
+        let textures = textures.clone();
         let task = bevy::tasks::AsyncComputeTaskPool::get()
-            .spawn(async move { detail(&model, &catalogue, &tiles, (w, h)) });
+            .spawn(async move { detail(&textures, &catalogue, &tiles, (w, h)) });
         self.pending.push((sheet.record, at, task));
     }
 
@@ -309,19 +311,19 @@ impl Details {
 /// Re-read only the requested frames: index pages are GPU-only by then.
 /// Never run a convolution across two frames of an atlas.
 fn detail(
-    model: &TextureSet,
+    textures: &TextureSet,
     catalogue: &Catalogue<'_>,
     tiles: &[(Tile, Rect)],
     (w, h): (u32, u32),
 ) -> Option<Image> {
-    let scale = u32::try_from(model.scale()).unwrap();
+    let scale = u32::try_from(textures.scale()).unwrap();
     let (w, h) = (w * scale, h * scale);
     let mut pixels = None;
     for &((archive, index), r) in tiles {
         if let Some(Ok(frame)) = Frame::at(catalogue, archive, index)
             && let Some((image, palette)) = texture::indices(&frame)
             && let Some(colours) =
-                model.sprite(image.data.as_deref().unwrap(), r.w as usize, palette)
+                textures.sprite(image.data.as_deref().unwrap(), r.w as usize, palette)
         {
             let rect = Rect {
                 x: r.x * scale,
@@ -423,7 +425,7 @@ impl Jobs {
 
     /// The jobs finished, taken, with why each was asked; queued ones
     /// started in their place, the drawn's first.
-    pub fn landed(&mut self, model: Option<&TextureSet>) -> Vec<(FourCc, u16, Laid, Need)> {
+    pub fn landed(&mut self, textures: Option<&TextureSet>) -> Vec<(FourCc, u16, Laid, Need)> {
         let mut landed = Vec::new();
 
         self.running.retain_mut(
@@ -446,7 +448,7 @@ impl Jobs {
             };
             let pool = ComputeTaskPool::get_or_init(TaskPool::default);
             let (record, set) = (job.record, job.set);
-            let limit = detail_limit(model);
+            let limit = detail_limit(textures);
             let task = pool.spawn(async move { laid(&job.catalogue, job.tiles, limit) });
 
             RUNNING.fetch_add(1, Ordering::Relaxed);
@@ -645,8 +647,8 @@ fn page(decoded: &[Decoded], (members, packed): &(Vec<usize>, Packed)) -> (Image
 }
 
 /// Keep the detail texture within 8192 pixels on each axis.
-fn detail_limit(model: Option<&TextureSet>) -> u32 {
-    if model.is_some_and(|m| m.scale() == 4) {
+fn detail_limit(textures: Option<&TextureSet>) -> u32 {
+    if textures.is_some_and(|m| m.scale() == 4) {
         SIDE / 2
     } else {
         SIDE

@@ -15,7 +15,7 @@
 //!
 //! [`ui`]: the menus' and panels' pictures as egui textures; see its
 //! docs. [`world`]: the game view's sprites and the interface pictures
-//! drawn as Bevy images. Optional world detail: [`esrgan`]. Each keeps its pictures by
+//! drawn as Bevy images. Optional world detail: [`texture_sets`]. Each keeps its pictures by
 //! [`ArtSource`]: ids repeat across archives (base and expansion `AP29`
 //! differ). A game's source is shelved with its dataset ([`Split`]),
 //! the menus' stay ([`Shelving::Pinned`]).
@@ -23,7 +23,6 @@
 pub mod binds;
 pub mod cursor;
 pub mod disk;
-pub mod esrgan;
 pub mod fsr;
 pub mod glow;
 pub mod gpu;
@@ -35,6 +34,7 @@ pub mod scale;
 pub mod shrink;
 pub mod side;
 pub mod stack;
+pub mod texture_sets;
 pub mod ui;
 pub mod world;
 

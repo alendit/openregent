@@ -69,7 +69,13 @@ fn main() -> ExitCode {
         let run = || {
             let install = Install::find()?;
             let cache = draw::art_cache().ok_or("No cache directory")?;
-            regent_draw::art::esrgan::preprocess(&install.hd, &cache, category, &options, &name)
+            regent_draw::art::texture_sets::preprocess(
+                &install.hd,
+                &cache,
+                category,
+                &options,
+                &name,
+            )
         };
         return match run() {
             Ok(()) => ExitCode::SUCCESS,
@@ -85,7 +91,7 @@ fn main() -> ExitCode {
         print!(
             "{}\nReal-ESRGAN (offline texture preprocessing)\n{}",
             ui::typeface::LICENCES,
-            regent_draw::art::esrgan::LICENSE
+            regent_draw::art::texture_sets::REALESRGAN_LICENSE
         );
         return ExitCode::SUCCESS;
     }
@@ -341,7 +347,10 @@ fn menus(
         None => files::config::load()?,
     };
 
-    settings.enhancements.real_esrgan = (settings.enhancements.real_esrgan || cli.mode.real_esrgan)
+    settings.enhancements.enhanced_textures = cli
+        .mode
+        .enhanced_textures
+        .unwrap_or(settings.enhancements.enhanced_textures)
         && settings.enhancements.texture_set.selected().is_some();
     settings.enhancements.ui_upscale = cli
         .mode

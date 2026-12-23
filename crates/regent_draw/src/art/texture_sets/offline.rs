@@ -40,9 +40,9 @@ pub(super) fn directory(cache: &Path, name: &str) -> Result<std::path::PathBuf, 
 
 // A completion marker alone can survive a manually emptied cache. Validate
 // one real frame; each remaining frame is checked on demand.
-pub(super) fn available(dir: &Path) -> Option<Manifest> {
-    let manifest = Manifest::read(dir).ok()?;
-    if manifest.completed.is_empty() {
+pub(super) fn available(dir: &Path) -> Option<Manifest<Dimensions>> {
+    let manifest = Manifest::<Dimensions>::read(dir).ok()?;
+    if manifest.completed.is_empty() || !matches!(manifest.recipe.scale, 2 | 4) {
         return None;
     }
     let factor = usize::from(manifest.recipe.scale);
@@ -130,7 +130,9 @@ pub(super) fn load(path: &Path, w: usize, h: usize, factor: usize) -> Option<Vec
     reader.next_frame(&mut buf).ok()?;
     reader.finish().ok()?;
     Some(
-        buf.chunks_exact(3)
+        buf.as_chunks::<3>()
+            .0
+            .iter()
             .map(|p| [p[0], p[1], p[2], 255])
             .collect(),
     )
@@ -185,11 +187,11 @@ fn collect(
                 continue;
             }
             for pose in &set.poses {
-                tiles.extend(pose.frames.iter().filter_map(|f| f.tile()));
+                tiles.extend(pose.frames.iter().filter_map(imagery::FrameSource::tile));
                 for entry in &pose.effects {
                     if let Some(effect) = imagery::effect(cat, entry) {
                         for p in &effect.poses {
-                            tiles.extend(p.frames.iter().filter_map(|f| f.tile()));
+                            tiles.extend(p.frames.iter().filter_map(imagery::FrameSource::tile));
                         }
                     }
                 }
@@ -246,48 +248,46 @@ pub(super) struct Recipe {
     pub sharpen: u8,
 }
 
+// Rendering only needs the scale. Other generators may record different settings.
+#[derive(serde::Deserialize)]
+pub(super) struct Dimensions {
+    pub scale: u8,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
-pub(super) struct Manifest {
+pub(super) struct Manifest<R> {
     version: u8,
-    pub recipe: Recipe,
+    pub recipe: R,
     pub completed: Vec<Category>,
 }
 
-impl Manifest {
+impl<R: serde::de::DeserializeOwned> Manifest<R> {
     fn read(dir: &Path) -> Result<Self, String> {
         let path = dir.join("manifest.toml");
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let data: Self = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        if data.version != VERSION || !matches!(data.recipe.scale, 2 | 4) {
+        if data.version != VERSION {
             return Err(format!("Unsupported texture set at {}", dir.display()));
         }
         Ok(data)
     }
+}
 
+impl Manifest<Recipe> {
     fn save(&self, dir: &Path) -> Result<(), String> {
         let text = toml::to_string(self).map_err(|e| e.to_string())?;
         super::super::disk::store(&dir.join("manifest.toml"), text.as_bytes())
     }
 }
 
-/// Prepare both datasets. A complete PNG is the unit of resumption.
-pub fn preprocess(
-    hd: &Path,
-    cache: &Path,
-    category: Category,
-    options: &Options,
-    name: &str,
-) -> Result<(), String> {
+fn worker(cache: &Path, options: &Options) -> Command {
     let recipe = &options.recipe;
-    let factor = usize::from(recipe.scale);
+    let factor = recipe.scale;
     let selected = format!(
         "{factor} {} {} {} {}",
         recipe.model, recipe.strength, recipe.passes, recipe.sharpen
     );
-    if !matches!(factor, 2 | 4) {
-        return Err("Expected scale 2 or 4".into());
-    }
     let worker = include_str!("../../../../../tools/preprocess_textures.py");
     let mut cmd = Command::new("uv");
     cmd.args([
@@ -309,6 +309,26 @@ pub fn preprocess(
     .arg(options.weights.as_deref().unwrap_or(Path::new("")))
     .arg(&selected);
 
+    cmd
+}
+
+/// Prepare both datasets. A complete PNG is the unit of resumption.
+///
+/// # Errors
+/// Returns an error for incompatible sets, unreadable game data or worker failures.
+pub fn preprocess(
+    hd: &Path,
+    cache: &Path,
+    category: Category,
+    options: &Options,
+    name: &str,
+) -> Result<(), String> {
+    let recipe = &options.recipe;
+    let factor = usize::from(recipe.scale);
+    if !matches!(factor, 2 | 4) {
+        return Err("Expected scale 2 or 4".into());
+    }
+    let mut cmd = worker(cache, options);
     if options.preview {
         let status = cmd
             .arg("--preview")
@@ -333,7 +353,7 @@ pub fn preprocess(
         .try_exists()
         .map_err(|e| e.to_string())?
     {
-        let data = Manifest::read(&dir)?;
+        let data = Manifest::<Recipe>::read(&dir)?;
         if data.recipe != *recipe {
             return Err(format!(
                 "Set {name} has different settings. Choose another --name."
@@ -383,7 +403,10 @@ pub fn preprocess(
             .stdin(Stdio::piped())
             .spawn()
             .map_err(|e| format!("Cannot start uv ({e}). Install uv and check PATH."))?;
-        let sent = send(child.stdin.take().unwrap(), batches);
+        let sent = send(
+            child.stdin.take().ok_or("Worker input unavailable")?,
+            batches,
+        );
         let status = child.wait().map_err(|e| e.to_string())?;
         if !status.success() {
             return Err(format!(
@@ -420,7 +443,7 @@ fn send(mut input: impl Write, batches: Batch) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::art::esrgan::TextureSet;
+    use crate::art::texture_sets::TextureSet;
 
     #[test]
     fn only_a_ready_profile_selects_fourfold_rgb_and_preserves_coverage() {
@@ -458,8 +481,17 @@ mod tests {
         assert_eq!(names(&root), ["enhanced"]);
         let terrain = directory(&root, "terrain only").unwrap();
         std::fs::create_dir_all(&terrain).unwrap();
-        manifest.completed = vec![Category::Terrain];
-        manifest.save(&terrain).unwrap();
+        // An external generator only needs to describe its output.
+        std::fs::write(
+            terrain.join("manifest.toml"),
+            r#"version = 1
+completed = ["terrain"]
+[recipe]
+scale = 4
+"#,
+        )
+        .unwrap();
+        assert!(Manifest::<Recipe>::read(&terrain).is_err());
         assert_eq!(names(&root), ["enhanced"]);
         std::fs::write(terrain.join(filename(&rgb, 2)), &data).unwrap();
         assert_eq!(names(&root), ["enhanced", "terrain only"]);
@@ -469,6 +501,7 @@ mod tests {
         assert!(TextureSet::named(&root, "absent").is_none());
         assert!(directory(&root, "../other").is_err());
         assert!(directory(&root, "").is_err());
+        manifest.completed = vec![Category::Terrain];
         manifest.recipe.scale = 2;
         manifest.save(&terrain).unwrap();
         assert!(TextureSet::named(&root, "terrain only").is_none());
@@ -494,16 +527,18 @@ mod tests {
             32
         );
         std::fs::remove_dir_all(terrain).unwrap();
-        let model = TextureSet::named(&root, DEFAULT_SET).unwrap();
-        let pixels = model.ground(&[10, 20, 30, 17, 50, 60, 70, 230], 2).unwrap();
+        let textures = TextureSet::named(&root, DEFAULT_SET).unwrap();
+        let pixels = textures
+            .ground(&[10, 20, 30, 17, 50, 60, 70, 230], 2)
+            .unwrap();
         assert_eq!(pixels.len(), 128);
-        for (i, p) in pixels.chunks_exact(4).enumerate() {
-            assert_eq!(p, [42, 42, 42, if i % 8 < 4 { 17 } else { 230 }]);
+        for (i, p) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            assert_eq!(*p, [42, 42, 42, if i % 8 < 4 { 17 } else { 230 }]);
         }
         std::fs::write(&path, &data[..data.len() / 2]).unwrap();
         assert!(load(&path, 2, 1, 4).is_none());
-        assert!(model.enlarge(&rgb, 2).is_none());
-        assert!(names(&root).is_empty());
+        assert!(textures.load_rgb(&rgb, 2).is_none());
+        assert_eq!(names(&root), Vec::<String>::new());
         std::fs::remove_dir_all(root).unwrap();
     }
 }

@@ -185,7 +185,7 @@ fn fragment(mesh: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
 }
 @else {
-    // A solid body's optional Real-ESRGAN page has 2x or 4x the index
+    // A solid body's optional enhanced texture page has 2x or 4x the index
     // resolution. Keep the original coverage test above, including the
     // shadow band. Clamp to this frame's centres, never its neighbours.
     let dimensions = textureDimensions(detail);

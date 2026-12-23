@@ -66,7 +66,7 @@ The service takes plain numbers, not openregent's types.
 
 ## Optional world texture detail
 
-`--real-esrgan` or the [Real-ESRGAN setting](enhancements.md) adds an RGB
+`--enhanced-textures` or the [Enhanced textures setting](enhancements.md) adds an RGB
 texture for prepared frames. The game reads cached PNGs off the main
 thread and uses original art for missing or damaged entries. Only the
 offline command runs inference. No model weights ship with the game.
@@ -141,15 +141,34 @@ are keyed by input RGB hash and dimensions. Rerun with the same options
 after an interruption to reuse completed files. The original game
 archives are untouched.
 
+Other tools can supply a set. The renderer reads only the version,
+completed categories and output scale. For example, a 2× terrain set uses
+
+```toml
+version = 1
+completed = ["terrain"]
+
+[recipe]
+scale = 2
+```
+
+Save 8-bit RGB PNGs at 2× or 4× the source dimensions, named
+`<hash>-<width>x<height>.png` using the **source** dimensions. The hash is
+64-bit FNV-1a in 16 lowercase hex digits over the original row-major RGB
+bytes. For indexed sprites use the same palette and edge fill as
+`art::texture_sets::sprite_rgb`. The built-in worker also records model
+settings to check that resumed runs match.
+
 The game scans for completed sets containing usable images
 at startup. If none are available, the Enhancements tab omits both
 texture controls. A single category is enough to enable them.
 
-Choose a Real-ESRGAN texture set, check Real-ESRGAN textures, save and
+Choose a texture set, check Enhanced textures, save and
 restart. The game saves the alias as `texture_set` in `[enhancements]`.
 If the saved alias is absent the game uses `enhanced` when available,
 otherwise the first available alias in alphabetical order. Disabling
-textures leaves both the selection and cached files intact.
+textures leaves both the selection and cached files intact. Use
+`--enhanced-textures=false` to disable the setting for one run.
 
 The renderer restores alpha and special operations from the source art.
 Terrain detail drops to 2× or lower for distant views to fit the sheet

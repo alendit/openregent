@@ -49,7 +49,7 @@ pub struct Body {
     pub indices: Handle<Image>,
     #[texture(1)]
     pub palette: Handle<Image>,
-    /// Real-ESRGAN's RGB companion. None binds Bevy's 1x1 white image.
+    /// Optional enhanced RGB texture. None binds Bevy's 1x1 white image.
     #[texture(4)]
     #[sampler(5)]
     pub detail: Option<Handle<Image>>,

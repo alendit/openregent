@@ -70,12 +70,12 @@ pub(crate) enum Command {
     /// Prepare a named texture set or preview the selected settings
     PreprocessTextures {
         #[arg(long, value_enum, default_value = "all")]
-        category: regent_draw::art::esrgan::Category,
+        category: regent_draw::art::texture_sets::Category,
         /// Texture set to create or extend
-        #[arg(long, default_value=regent_draw::art::esrgan::DEFAULT_SET)]
+        #[arg(long, default_value=regent_draw::art::texture_sets::DEFAULT_SET)]
         name: String,
         #[command(flatten)]
-        options: regent_draw::art::esrgan::Options,
+        options: regent_draw::art::texture_sets::Options,
     },
 }
 
@@ -235,8 +235,8 @@ pub(crate) struct Mode {
     #[arg(long, value_enum, requires = "screenshot")]
     pub(crate) ui_upscale: Option<config::Upscale>,
     /// Use the selected preprocessed texture set for this run
-    #[arg(long)]
-    pub(crate) real_esrgan: bool,
+    #[arg(long, num_args=0..=1, require_equals=true, default_missing_value="true")]
+    pub(crate) enhanced_textures: Option<bool>,
     /// With --screenshot: `[enhancements] view_upscale` for the capture
     #[arg(long, value_enum, requires = "screenshot")]
     pub(crate) view_upscale: Option<config::ViewUpscale>,

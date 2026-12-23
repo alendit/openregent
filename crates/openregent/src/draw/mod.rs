@@ -168,18 +168,21 @@ fn menus(
     // Fix the texture policy for this launch: both the shelf and the
     // pinned datasets can be shared by many games.
     let enhancements = &app.world().resource::<Settings>().enhancements;
-    let model = if enhancements.real_esrgan {
+    let textures = if enhancements.enhanced_textures {
         enhancements
             .texture_set
             .selected()
-            .and_then(|name| art::esrgan::TextureSet::named(&art_cache()?, name))
+            .and_then(|name| art::texture_sets::TextureSet::named(&art_cache()?, name))
     } else {
         None
     };
-    let sprites = Sprites::pinned(menu.sources())
-        .enhanced(model.clone().filter(art::esrgan::TextureSet::has_sprites));
-    if let Some(model) = model {
-        app.insert_resource(model);
+    let sprites = Sprites::pinned(menu.sources()).enhanced(
+        textures
+            .clone()
+            .filter(art::texture_sets::TextureSet::has_sprites),
+    );
+    if let Some(textures) = textures {
+        app.insert_resource(textures);
     }
 
     menu.insert(app.world_mut());
@@ -318,8 +321,11 @@ pub fn install(world: &mut World, made: Made) -> Result<(), String> {
         .get_resource_mut::<Shelf>()
         .and_then(|mut shelf| shelf.take(&paths))
         .unwrap_or_else(|| {
-            terrain::TileArt::open(&corpus)
-                .enhanced(world.get_resource::<art::esrgan::TextureSet>().cloned())
+            terrain::TileArt::open(&corpus).enhanced(
+                world
+                    .get_resource::<art::texture_sets::TextureSet>()
+                    .cloned(),
+            )
         });
     // The world's map, drawn once: the world redraws it (`ground`).
     let art = art.unwrap_or_else(|| regent_core::sim::mapgen::custom::Art::of(&corpus.catalogue));
@@ -595,7 +601,7 @@ fn upscaling(
     settings: Res<Settings>,
     screen: Option<Res<State<Screen>>>,
     mut mode: ResMut<ViewUpscale>,
-    textures: Option<Res<art::esrgan::TextureSet>>,
+    textures: Option<Res<art::texture_sets::TextureSet>>,
 ) {
     let wanted = if crate::menu::in_game(screen) {
         // The art-grid route discards the extra texels before zooming.

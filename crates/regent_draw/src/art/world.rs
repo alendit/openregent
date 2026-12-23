@@ -20,7 +20,7 @@
 //! palette looked up on the GPU (`crate::material`): one index
 //! texture a tile, one palette texture a palette (`map::cel::Colours`),
 //! shared by every piece, scatter and ring drawing them. A variant
-//! swaps the palette alone. Real-ESRGAN can supply a second, RGB page for the original solid pass.
+//! swaps the palette alone. A prepared texture set can supply a second, RGB page for the original solid pass.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -135,7 +135,7 @@ impl Split for Entries {
 #[derive(Resource, Default)]
 pub struct Sprites {
     entries: Entries,
-    model: Option<super::esrgan::TextureSet>,
+    textures: Option<super::texture_sets::TextureSet>,
     /// The sources [`Sprites::take`] leaves: the menus'.
     pinned: Pinned,
     /// The unit quad every sprite scales.
@@ -156,15 +156,15 @@ impl Sprites {
 
     /// Select a prepared texture set before opening the source.
     #[must_use]
-    pub fn enhanced(mut self, model: Option<super::esrgan::TextureSet>) -> Self {
-        self.model = model;
+    pub fn enhanced(mut self, textures: Option<super::texture_sets::TextureSet>) -> Self {
+        self.textures = textures;
         self
     }
 
     fn source(&mut self, source: ArtSource) -> &mut Held {
         let held = self.entries.held(source);
-        if held.details.model.is_none() {
-            held.details.model.clone_from(&self.model);
+        if held.details.textures.is_none() {
+            held.details.textures.clone_from(&self.textures);
         }
         held
     }
@@ -336,7 +336,7 @@ impl Sprites {
     fn land(&mut self, images: &mut Assets<Image>, bodies: &mut Assets<Body>) {
         for held in self.entries.0.values_mut() {
             held.details.land(&mut held.sheets, images, bodies);
-            for (record, set, laid, need) in held.jobs.landed(held.details.model.as_ref()) {
+            for (record, set, laid, need) in held.jobs.landed(held.details.textures.as_ref()) {
                 if let Some(Some(sheet)) = held.sheets.get_mut(&record) {
                     let put = sheet.put(set, laid, images);
                     let count = u32::try_from(put).unwrap_or(u32::MAX);
