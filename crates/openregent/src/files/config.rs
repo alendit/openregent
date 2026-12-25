@@ -54,19 +54,22 @@ pub fn texture_sets() -> &'static [&'static str] {
             regent_draw::art::texture_sets::names(&cache)
         })
     });
-    static LABELS: LazyLock<Vec<&str>> =
-        LazyLock::new(|| NAMES.iter().map(String::as_str).collect());
+    static LABELS: LazyLock<Vec<&str>> = LazyLock::new(|| {
+        std::iter::once("Original")
+            .chain(NAMES.iter().map(String::as_str))
+            .collect()
+    });
     &LABELS
 }
 
 /// Persist the alias, never its position in a changing directory.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct TextureSet(String);
+pub struct TextureSet(pub(crate) String);
 
 impl Default for TextureSet {
     fn default() -> Self {
-        Self(regent_draw::art::texture_sets::DEFAULT_SET.to_owned())
+        Self("Original".to_owned())
     }
 }
 
@@ -80,7 +83,8 @@ impl TextureSet {
 
     pub fn selected(&self) -> Option<&'static str> {
         let names = texture_sets();
-        names.get(self.index(names)).copied()
+        let index = self.index(names);
+        (index != 0).then(|| names[index])
     }
 }
 
@@ -494,16 +498,8 @@ pub struct Enhancements {
     )]
     pub view_upscale: ViewUpscale,
     #[setting(
-        name = "Enhanced textures",
-        about = "Use preprocessed textures where available. Other artwork stays original. Save and restart to apply.",
-        group = Display,
-        default = false,
-        classic = false
-    )]
-    pub enhanced_textures: bool,
-    #[setting(
         name = "Texture set",
-        about = "Choose a set made with preprocess-textures. Save and restart to apply.",
+        about = "Choose Original or a prepared texture set. Applies when you start a map or load a save.",
         group = Display,
         kept
     )]
@@ -838,6 +834,15 @@ fn lenient(text: &str) -> Result<Settings, String> {
     let mut settings = Settings::default();
 
     settings.visit_mut(&mut Load(&file));
+    if let Some(section) = file.get("enhancements")
+        && let Some(enabled) = section.get("enhanced_textures").and_then(Value::as_bool)
+    {
+        if !enabled {
+            settings.enhancements.texture_set = TextureSet::default();
+        } else if section.get("texture_set").is_none() {
+            settings.enhancements.texture_set = TextureSet("enhanced".into());
+        }
+    }
     Ok(settings)
 }
 
@@ -886,6 +891,13 @@ fn write(path: &Path, settings: &Settings) -> Result<(), String> {
 /// replaced whole.
 fn merged(old: &str, settings: &Settings) -> Result<String, String> {
     let mut doc: toml_edit::DocumentMut = old.parse().unwrap_or_default();
+    if let Some(section) = doc
+        .get_mut("enhancements")
+        .and_then(toml_edit::Item::as_table_like_mut)
+        && section.remove("enhanced_textures").is_some()
+    {
+        section.remove("texture_set");
+    }
     let now = Written::of(settings)?;
     let was = Written::of(&lenient(old).unwrap_or_default())?;
 
@@ -1254,10 +1266,19 @@ mod tests {
     }
 
     #[test]
-    fn enhanced_textures_are_opt_in() {
-        assert!(!Settings::default().enhancements.enhanced_textures);
-        let settings = lenient("[enhancements]\nenhanced_textures = true\n").expect("parses");
-        assert!(settings.enhancements.enhanced_textures);
+    fn textures_default_to_original() {
+        assert_eq!(
+            Settings::default().enhancements.texture_set.selected(),
+            None
+        );
+        let old = "[enhancements]\nenhanced_textures = false\ntexture_set = 'woodland'\n";
+        let settings = lenient(old).unwrap();
+        assert_eq!(settings.enhancements.texture_set, TextureSet::default());
+        assert!(
+            !merged(old, &settings)
+                .unwrap()
+                .contains("enhanced_textures")
+        );
     }
 
     #[test]
@@ -1549,7 +1570,7 @@ mod tests {
         );
         assert_eq!(e.ui_upscale, Upscale::None);
         assert_eq!(e.view_upscale, ViewUpscale::Nearest);
-        assert!(!e.enhanced_textures);
+        assert_eq!(e.texture_set, TextureSet::default());
         assert_eq!(e.video_upscale, VideoUpscale::Linear);
         assert_eq!(e.shadows, Shadows::Blend);
         assert_eq!(e.rings, Rings::Art);

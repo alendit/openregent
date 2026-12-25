@@ -54,8 +54,6 @@ its type's default; --headless counts them.";
 #[derive(Parser, Clone)]
 #[command(name = "openregent", version, about, after_help = AFTER_HELP, max_term_width = 100)]
 pub(crate) struct Cli {
-    #[command(subcommand)]
-    pub(crate) command: Option<Command>,
     /// Print the licences of the fonts and Real-ESRGAN, and exit
     #[arg(long, exclusive = true)]
     pub(crate) licences: bool,
@@ -63,20 +61,6 @@ pub(crate) struct Cli {
     pub(crate) setup: Recorded,
     #[command(flatten)]
     pub(crate) mode: Mode,
-}
-
-#[derive(clap::Subcommand, Clone)]
-pub(crate) enum Command {
-    /// Prepare a named texture set or preview the selected settings
-    PreprocessTextures {
-        #[arg(long, value_enum, default_value = "all")]
-        category: regent_draw::art::texture_sets::Category,
-        /// Texture set to create or extend
-        #[arg(long, default_value=regent_draw::art::texture_sets::DEFAULT_SET)]
-        name: String,
-        #[command(flatten)]
-        options: regent_draw::art::texture_sets::Options,
-    },
 }
 
 /// The options that make the game, typed into a [`Setup`], which a
@@ -234,9 +218,9 @@ pub(crate) struct Mode {
     /// With --screenshot: `[enhancements] ui_upscale` for the capture
     #[arg(long, value_enum, requires = "screenshot")]
     pub(crate) ui_upscale: Option<config::Upscale>,
-    /// Use the selected preprocessed texture set for this run
-    #[arg(long, num_args=0..=1, require_equals=true, default_missing_value="true")]
-    pub(crate) enhanced_textures: Option<bool>,
+    /// Texture set for this run, or Original
+    #[arg(long)]
+    pub(crate) texture_set: Option<String>,
     /// With --screenshot: `[enhancements] view_upscale` for the capture
     #[arg(long, value_enum, requires = "screenshot")]
     pub(crate) view_upscale: Option<config::ViewUpscale>,

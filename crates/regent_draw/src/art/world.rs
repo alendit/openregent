@@ -154,11 +154,10 @@ impl Sprites {
         }
     }
 
-    /// Select a prepared texture set before opening the source.
-    #[must_use]
-    pub fn enhanced(mut self, textures: Option<super::texture_sets::TextureSet>) -> Self {
+    /// Drop sheets and outstanding page jobs at a map boundary.
+    pub fn set_textures(&mut self, textures: Option<super::texture_sets::TextureSet>) {
+        self.entries = Entries::default();
         self.textures = textures;
-        self
     }
 
     fn source(&mut self, source: ArtSource) -> &mut Held {

@@ -2,17 +2,20 @@
 //! replacement art cannot accidentally reuse a different frame.
 
 mod offline;
-pub use offline::{Category, DEFAULT_SET, Options, names, preprocess};
+pub use offline::{Category, DEFAULT_SET, names};
+#[cfg(feature = "clap")]
+pub use offline::{Options, clean, preprocess, status};
 
 use std::path::Path;
 use std::sync::Arc;
 
-use regent_core::data::payload::Palette;
+use regent_core::data::{imag::SetKind, payload::Palette};
+use regent_core::view::{Colour, Sprite, raster::shade};
 
-pub const REALESRGAN_LICENSE: &str = include_str!("../../../data/realesrgan/LICENSE");
+pub const REALESRGAN_LICENSE: &str = include_str!("../../regent_draw/data/realesrgan/LICENSE");
 
 /// Read-only texture set shared by terrain and sprite loaders.
-#[derive(bevy::prelude::Resource, Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TextureSet {
     dir: Arc<Path>,
     scale: usize,
@@ -59,10 +62,10 @@ impl TextureSet {
     pub const fn has_sprites(&self) -> bool {
         self.sprites
     }
-    pub(crate) const fn has_terrain(&self) -> bool {
+    pub const fn has_terrain(&self) -> bool {
         self.terrain
     }
-    pub(crate) const fn scale(&self) -> usize {
+    pub const fn scale(&self) -> usize {
         self.scale
     }
 
@@ -76,17 +79,12 @@ impl TextureSet {
     }
 
     /// Recreate the RGB input used to key each offline sprite.
-    pub(crate) fn sprite(
-        &self,
-        indices: &[u8],
-        width: usize,
-        palette: &Palette,
-    ) -> Option<Vec<[u8; 4]>> {
+    pub fn sprite(&self, indices: &[u8], width: usize, palette: &Palette) -> Option<Vec<[u8; 4]>> {
         let filled = sprite_rgb(indices, width, palette)?;
         self.load_rgb(&filled, width)
     }
 
-    pub(crate) fn ground(&self, rgba: &[u8], width: usize) -> Option<Vec<u8>> {
+    pub fn ground(&self, rgba: &[u8], width: usize) -> Option<Vec<u8>> {
         let pixels = ground_rgb(rgba);
         let scale = self.scale();
         let mut result = self.load_rgb(&pixels, width)?;
@@ -130,6 +128,34 @@ fn extend(pixels: &mut [Option<[u8; 3]>], width: usize) -> Option<Vec<[u8; 3]>> 
         }
     }
     Some(pixels.iter().flatten().copied().collect())
+}
+
+/// Indexed pixels with transparent holes, shared by preprocessing and GPU upload.
+#[must_use]
+pub fn indices(frame: &Sprite) -> Option<(Vec<u8>, &Palette)> {
+    if frame.width == 0 || frame.height == 0 {
+        return None;
+    }
+    let Colour::Indexed { indices, palette } = &frame.colour else {
+        return None;
+    };
+
+    let data: Vec<u8> = indices
+        .iter()
+        .zip(&frame.covered)
+        .map(|(index, covered)| if *covered { *index } else { shade::TRANSPARENT })
+        .collect();
+
+    Some((data, palette))
+}
+
+/// Whether an animation belongs to the world sprite sheets.
+#[must_use]
+pub const fn world(kind: SetKind) -> bool {
+    !matches!(
+        kind,
+        SetKind::Interface | SetKind::Minimap | SetKind::MapTexture { .. } | SetKind::UnitTexture
+    )
 }
 
 #[cfg(test)]

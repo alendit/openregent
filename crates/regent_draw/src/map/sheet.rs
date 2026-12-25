@@ -44,7 +44,7 @@ use bevy::tasks::{ComputeTaskPool, Task, TaskPool};
 use regent_core::content::imagery::{self, FrameSource};
 use regent_core::data::catalogue::Catalogue;
 use regent_core::data::fourcc::FourCc;
-use regent_core::data::imag::{Blit, SetKind, set_number};
+use regent_core::data::imag::{Blit, set_number};
 use regent_core::data::payload::Palette;
 use regent_core::data::tile::Mode;
 use regent_core::view::pack::{self, Packed, Rect};
@@ -466,12 +466,7 @@ impl Jobs {
 
 /// Whether a set is drawn on the map: not a panel's, the minimap's or
 /// the ground's.
-pub(crate) const fn world(kind: SetKind) -> bool {
-    !matches!(
-        kind,
-        SetKind::Interface | SetKind::Minimap | SetKind::MapTexture { .. } | SetKind::UnitTexture
-    )
-}
+pub(crate) use regent_textures::world;
 
 /// Whether `frame` draws a shadow band: an opaque frame with a pixel the
 /// world blit shades (`cel::picture`).

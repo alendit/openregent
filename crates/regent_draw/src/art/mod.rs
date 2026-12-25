@@ -34,7 +34,7 @@ pub mod scale;
 pub mod shrink;
 pub mod side;
 pub mod stack;
-pub mod texture_sets;
+pub use regent_textures as texture_sets;
 pub mod ui;
 pub mod world;
 

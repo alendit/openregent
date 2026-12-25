@@ -1,4 +1,4 @@
-"""Private worker for openregent preprocess-textures. Rust supplies RGB batches."""
+"""Private worker for preprocess-textures. Rust supplies RGB batches."""
 import hashlib
 import http.client
 import io
@@ -15,6 +15,59 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import torch
 
 from torch.nn import functional as F
+
+# OpenModelDB release checksums. Keep checkpoints and generated game art in local/.
+FILES = {
+    'sgi': ('https://drive.usercontent.google.com/download?id=1kNSz5f2_krdlsJ700DwH78OEPYkkcjW5&export=download&confirm=t',
+            'd6745bf5e30f5387b605a44eaa72b5e26585d145f516a9b377788b9c633eec58'),
+    'riven': ('https://objectstorage.us-phoenix-1.oraclecloud.com/n/ax6ygfvpvzka/b/open-modeldb-files/o/4x-FSDedither-Riven.pth',
+              '712f18baca9bcc09cd30f4ba8a524d66d0960ea72e2fe33f939e190cdc27745d'),
+    'remacri': ('https://huggingface.co/FacehugmanIII/4x_foolhardy_Remacri/resolve/main/4x_foolhardy_Remacri.pth?download=true',
+                'e1a73bd89c2da1ae494774746398689048b5a892bd9653e146713f9df8bca86a'),
+    'forest': ('https://drive.usercontent.google.com/download?id=12fR-pWw6YL2ZbS6EDvrAeOVoQHWkWl5L&export=download&confirm=t',
+               'db42f41080908a394e9523f0ccce9013f06db82c0321f6e00c7b60213333f092'),
+    'rebout': ('https://drive.usercontent.google.com/download?id=1WXJQzqVGTKaX_8_Ma1hJ45W5nUkZBGFu&export=download&confirm=t',
+               'c36a14ddb51ae094324a53b67c345da2d6b6bbf6a2249726056d5b94bdedab05'),
+}
+
+
+def unpack_forest(data):
+    # The published digest covers the checkpoint inside the archive.
+    if hashlib.sha256(data).hexdigest() != '2bf82e7e3353bd11bea707cf11016d8974a4be3c23716fbfb13efcb7887f841a':
+        raise ValueError('Unexpected Forest archive')
+    return subprocess.run(['tar', '-xOf', '-', '4x_forest_textures_160k.pth'],
+                          input=data, stdout=subprocess.PIPE, check=True).stdout
+
+
+def load_extra(name, root, override=None):
+    import spandrel
+    url, digest = FILES[name]
+    path = Path(override) if override else root / (name + '.pth')
+    if override and not path.is_file():
+        raise FileNotFoundError(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        with urllib.request.urlopen(url, timeout=90) as response:
+            data = response.read(150_000_000)
+        if name == 'forest' and data.startswith(b'Rar!'):
+            data = unpack_forest(data)
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f'Bad download for {name}')
+        with tempfile.TemporaryDirectory(dir=root) as tmp:
+            part = Path(tmp) / path.name
+            part.write_bytes(data)
+            part.replace(path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError(f'Unexpected checkpoint at {path}')
+    model = spandrel.ModelLoader().load_from_file(path).eval()
+    if model.scale != 4:
+        raise ValueError(f'Expected a 4x checkpoint for {name}')
+    if torch.backends.mps.is_available():
+        model.to('mps')
+        if model.supports_half:
+            model.half()
+    return model
+
 
 MODELS = {
     'x4plus': ('v0.1.0', 'RealESRGAN_x4plus.pth', 23,
@@ -148,23 +201,34 @@ def preview(root, binary, render, caption, scale):
 
 @torch.inference_mode()
 def main():
-    _, cache, override, recipe, target, count = sys.argv
+    _, cache, override, recipe, target, count, *progress = sys.argv
     scale, model, strength, passes, sharp = recipe.split()
     scale, strength, passes, sharp = map(int, (scale, strength, passes, sharp))
-    weights, blocks = checkpoint(Path(cache), override, model)
     metal = torch.backends.mps.is_available()
-    if metal:
-        weights = {k: v.to('mps', dtype=torch.float16) for k, v in weights.items()}
+    dtype = torch.float16 if metal else torch.float32
+    if model in FILES:
+        descriptor = load_extra(model, Path(cache), override)
+        dtype = descriptor.dtype
+        # Apply strength before clipping, just like the comparison tool.
+        infer = descriptor.model
+    else:
+        weights, blocks = checkpoint(Path(cache), override, model)
+        if metal:
+            weights = {k: v.to('mps', dtype=dtype) for k, v in weights.items()}
+
+        def infer(rgb):
+            return predict(weights, blocks, rgb)
+
     caption = f'{model}  /  {strength}%  /  {scale}x  /  passes {passes}  /  sharpen {sharp}%'
-    print(caption, 'Metal FP16' if metal else 'CPU FP32', flush=True)
+    print(caption, 'Metal' if metal else 'CPU', dtype, flush=True)
 
     def render(array):
         rgb = torch.from_numpy(array).permute(0, 3, 1, 2) / 255
         if metal:
-            rgb = rgb.to('mps', dtype=torch.float16)
-        result = predict(weights, blocks, rgb)
+            rgb = rgb.to('mps', dtype=dtype)
+        result = infer(rgb)
         if passes == 2:
-            result = predict(weights, blocks, F.avg_pool2d(result.clamp_(0, 1), 4))
+            result = infer(F.avg_pool2d(result.clamp_(0, 1), 4))
         if strength != 100:
             base = F.interpolate(rgb, scale_factor=4, mode='nearest')
             result = base + (result - base) * (strength / 100)
@@ -180,6 +244,20 @@ def main():
 
     if target == '--preview':
         return preview(Path(cache).parent / 'preview-v1', count, render, caption, scale)
+    label, *counters = progress
+    before, total, category_pixels, completed = map(int, counters)
+    last = -1
+
+    def report():
+        nonlocal last
+        percent = 100 * completed // category_pixels
+        if percent != last:
+            overall = before + completed
+            print(f'Overall {overall}/{total} px ({100*overall/total:.1f}%) · '
+                  f'{label} {completed}/{category_pixels} px ({percent}%)', flush=True)
+            last = percent
+
+    report()
     directory = Path(target)
     stream = sys.stdin.buffer
     done = 0
@@ -201,9 +279,9 @@ def main():
         done += len(names)
         if metal and done % 32 < len(names):
             torch.mps.empty_cache()
-        if done % 100 < len(names):
-            print(f'{done} / {count} cached', flush=True)
-    if done != int(count):
+        completed += w * h * len(names)
+        report()
+    if done != int(count) or completed != category_pixels:
         raise RuntimeError(f'Incomplete transfer: {done} of {count} textures')
     print(f'{done} generated', flush=True)
 

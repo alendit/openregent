@@ -60,31 +60,6 @@ fn main() -> ExitCode {
 
     let matches = Cli::command().get_matches();
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
-    if let Some(cli::Command::PreprocessTextures {
-        category,
-        options,
-        name,
-    }) = cli.command
-    {
-        let run = || {
-            let install = Install::find()?;
-            let cache = draw::art_cache().ok_or("No cache directory")?;
-            regent_draw::art::texture_sets::preprocess(
-                &install.hd,
-                &cache,
-                category,
-                &options,
-                &name,
-            )
-        };
-        return match run() {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("{e}");
-                ExitCode::FAILURE
-            }
-        };
-    }
     let cli = hosted(cli, &matches);
 
     if cli.licences {
@@ -347,11 +322,9 @@ fn menus(
         None => files::config::load()?,
     };
 
-    settings.enhancements.enhanced_textures = cli
-        .mode
-        .enhanced_textures
-        .unwrap_or(settings.enhancements.enhanced_textures)
-        && settings.enhancements.texture_set.selected().is_some();
+    if let Some(name) = &cli.mode.texture_set {
+        settings.enhancements.texture_set = files::config::TextureSet(name.clone());
+    }
     settings.enhancements.ui_upscale = cli
         .mode
         .ui_upscale

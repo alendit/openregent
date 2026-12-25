@@ -66,7 +66,7 @@ The service takes plain numbers, not openregent's types.
 
 ## Optional world texture detail
 
-`--enhanced-textures` or the [Enhanced textures setting](enhancements.md) adds an RGB
+Choosing a prepared [texture set](enhancements.md) adds an RGB
 texture for prepared frames. The game reads cached PNGs off the main
 thread and uses original art for missing or damaged entries. Only the
 offline command runs inference. No model weights ship with the game.
@@ -75,16 +75,24 @@ variants, translucent effects and UI pictures do not use the RGB page.
 
 ### Preprocess with Full x4plus
 
-Run `openregent preprocess-textures` before starting the game. It reads
+Build the standalone command with `cargo build --release -p preprocess-textures`
+or run it directly with `cargo run --release -p preprocess-textures -- status`.
+The examples assume the release binary is on PATH. Only preview capture
+needs an `openregent` executable beside it. To capture new scenes, build
+that executable first with `cargo build --release -p openregent`.
+
+Run `preprocess-textures generate` to prepare a set. It reads
 the base and expansion archives from the configured HD installation.
 The default is all eligible world art. To populate one category, run
 one of these commands.
 
 ```sh
-openregent preprocess-textures --category terrain
-openregent preprocess-textures --category buildings
-openregent preprocess-textures --category heroes+monsters
-openregent preprocess-textures --category trees+decorations
+preprocess-textures generate --category terrain
+preprocess-textures generate --category buildings
+preprocess-textures generate --category heroes+monsters
+preprocess-textures generate --category trees
+preprocess-textures generate --category decorations
+preprocess-textures generate --category effects
 ```
 
 Use `--name` to create a separate set or extend an existing one.
@@ -92,16 +100,35 @@ The default name is `enhanced`. For example, these two runs prepare
 a single set with terrain and buildings.
 
 ```sh
-openregent preprocess-textures --name landscape --category terrain
-openregent preprocess-textures --name landscape --category buildings
+preprocess-textures generate --name landscape --category terrain
+preprocess-textures generate --name landscape --category buildings
 ```
 
 The character category includes every character's world animations.
-Trees and decorations use the general unit records. The default `all`
-also includes eligible solid frames from projectiles, overlays and particles.
+Trees are the standing trees recognized by the wind system. Decorations
+cover other general objects such as rocks, ponds, ruins and lava vents.
+Effects include eligible solid frames from projectiles, overlays and particles.
 The command follows attached effects and shares identical inputs between
 categories. Interface art, palette effects and translucent rendering
 keep their existing paths.
+
+The example uses Remacri for all categories except trees, which use Forest.
+Repeat `--category-model` for additional exceptions.
+With only `--category-model` overrides and no `--model`, generation targets
+only the listed categories. Changing a category's model overwrites its PNGs.
+An interrupted model switch restarts that category on the next attempt.
+Progress counts unique input pixels overall and within each category.
+The status command lists sets, PNG counts, disk usage and each category's
+model. Clean removes generated textures and metadata for one set or all
+sets, leaving downloaded weights and preview captures in place.
+
+```sh
+cargo run --release -p preprocess-textures -- generate --name woodland \
+  --model remacri --category-model trees=forest
+preprocess-textures status
+preprocess-textures clean --name woodland
+preprocess-textures clean --all
+```
 
 Use `--preview` to compare the original Royal Palace, Royal Gardens,
 Day of Reckoning, Magic Bazaar and Wizards Guild crops with one recipe.
@@ -114,7 +141,7 @@ or Bash, cage, wlr-randr and timeout on Linux. Windows users can run the
 preprocessor without preview.
 
 ```sh
-openregent preprocess-textures --preview --model anime-6b --strength 125 --scale 2 --passes 2 --sharpen 25
+preprocess-textures generate --preview --model anime-6b --strength 125 --scale 2 --passes 2 --sharpen 25
 ```
 
 Replace `--preview` with `--name my-set` to prepare those settings for play.
@@ -122,15 +149,17 @@ Use the same settings when extending a set. Strength and sharpening take
 percentages from 0 to 200 (defaults 100 and 0). Scale is 2 or 4 (default 4).
 A second pass downsamples the first prediction to input size before rerunning.
 
-The worker downloads the selected official Real-ESRGAN checkpoint
-(`x4plus` by default, `anime-6b` or `realesr-animevideov3`) from GitHub
+Choose `x4plus` (default), `anime-6b`, `realesr-animevideov3`, `sgi`,
+`riven`, `remacri`, `forest` or `rebout`. The latter
+five use Spandrel. Forest downloads require tar with RAR support.
+The worker downloads the selected checkpoint
 on first use and reuses it under `models/` in the upscale cache.
-Pass `--weights FILE.pth` to supply it locally. Both paths check SHA-256.
+Pass `--weights FILE` to supply it locally. Both paths check SHA-256.
 Install [uv](https://docs.astral.sh/uv/) on PATH before preprocessing.
 The first run needs network access to provision PyTorch, NumPy and Pillow.
 With those packages cached, set `UV_OFFLINE=1` and supply the official
 checkpoint with `--weights` or reuse the verified download. The worker
-uses Metal FP16 when available and CPU FP32 otherwise. Gameplay needs
+uses Metal when available with FP16 for compatible models and CPU FP32 otherwise. Gameplay needs
 none of these dependencies.
 
 By default Full x4plus runs once at 100% strength and stores the native 4×
@@ -159,16 +188,13 @@ bytes. For indexed sprites use the same palette and edge fill as
 `art::texture_sets::sprite_rgb`. The built-in worker also records model
 settings to check that resumed runs match.
 
-The game scans for completed sets containing usable images
-at startup. If none are available, the Enhancements tab omits both
-texture controls. A single category is enough to enable them.
-
-Choose a texture set, check Enhanced textures, save and
-restart. The game saves the alias as `texture_set` in `[enhancements]`.
-If the saved alias is absent the game uses `enhanced` when available,
-otherwise the first available alias in alphabetical order. Disabling
-textures leaves both the selection and cached files intact. Use
-`--enhanced-textures=false` to disable the setting for one run.
+In Enhancements, choose **Texture set** and save. **Original** uses the
+source artwork. The dropdown lists completed sets with usable images,
+including sets with just one category. The list is collected on first use.
+The selection applies when starting a map or loading a save. Missing sets
+fall back to Original. The game stores the alias as `texture_set` in
+`[enhancements]`. Use `--texture-set woodland` or `--texture-set Original`
+for one run.
 
 The renderer restores alpha and special operations from the source art.
 Terrain detail drops to 2× or lower for distant views to fit the sheet
