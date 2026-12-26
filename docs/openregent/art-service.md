@@ -185,7 +185,8 @@ Save 8-bit RGB PNGs at 2× or 4× the source dimensions, named
 `<hash>-<width>x<height>.png` using the **source** dimensions. The hash is
 64-bit FNV-1a in 16 lowercase hex digits over the original row-major RGB
 bytes. For indexed sprites use the same palette and edge fill as
-`art::texture_sets::sprite_rgb`. The built-in worker also records model
+[the shared `sprite_rgb` helper](../../crates/preprocess-textures/src/lib.rs).
+The built-in worker also records model
 settings to check that resumed runs match.
 
 In Enhancements, choose **Texture set** and save. **Original** uses the
